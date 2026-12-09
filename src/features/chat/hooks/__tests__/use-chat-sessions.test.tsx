@@ -1,10 +1,18 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   ChatSessionsProvider,
   useChatSessions,
 } from "@/features/chat/hooks/use-chat-sessions";
+import { fakeChatSessionComplete } from "@/prisma/utils/fake-data";
+
+const chat = fakeChatSessionComplete();
+const mockUser = vi.hoisted(() => ({ chatSessions: [] as unknown[] }));
+
+vi.mock("@/hooks/use-user", () => ({
+  useUser: () => ({ user: { chatSessions: mockUser.chatSessions } }),
+}));
 
 function Wrapper({ children }: { children: React.ReactNode }) {
   return <ChatSessionsProvider>{children}</ChatSessionsProvider>;
@@ -93,6 +101,37 @@ describe("useChatSessions", () => {
       });
 
       expect(renders).toBe(rendersAtStart);
+    });
+  });
+
+  describe("getChat", () => {
+    beforeEach(() => {
+      mockUser.chatSessions = [chat];
+    });
+
+    it("should find a chat by id", () => {
+      const { result } = renderChatSessions();
+
+      expect(result.current.getChat(chat.id)).toBe(chat);
+    });
+
+    it("should be undefined for a missing id or no id", () => {
+      const { result } = renderChatSessions();
+
+      expect(result.current.getChat("missing")).toBeUndefined();
+      expect(result.current.getChat()).toBeUndefined();
+    });
+
+    it("should keep the same function while the list is unchanged", () => {
+      const { result, rerender } = renderChatSessions();
+      const { getChat } = result.current;
+
+      rerender();
+      expect(result.current.getChat).toBe(getChat);
+
+      mockUser.chatSessions = [chat];
+      rerender();
+      expect(result.current.getChat).not.toBe(getChat);
     });
   });
 });

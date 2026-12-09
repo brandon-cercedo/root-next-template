@@ -22,12 +22,12 @@ type AgentToolCall = Parameters<
   ChatOnToolCallCallback<ChatUIMessage>
 >[0]["toolCall"];
 
-type UseAgentOptions = {
+type UseAgentParams = {
   id: string;
   initialMessages?: ChatUIMessage[];
 };
 
-export function useAgent({ id, initialMessages }: UseAgentOptions) {
+export function useAgent({ id, initialMessages }: UseAgentParams) {
   const router = useRouter();
   const { getOrCreateInstance } = useChatInstances();
   const { commandsByIdRef } = useKeyboard();
@@ -123,6 +123,7 @@ export function useAgent({ id, initialMessages }: UseAgentOptions) {
   return {
     messages: chat.messages,
     sendMessage,
+    setMessages: chat.setMessages,
     status: chat.status,
     stop: chat.stop,
     error: chat.error,

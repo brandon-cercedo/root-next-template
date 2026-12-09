@@ -34,7 +34,7 @@ const mockRevalidatePath = vi.mocked(revalidatePath);
 describe("handleCreateChatSession", () => {
   const chatId = "01a0cacd-a092-706e-b0e8-63e89f857148";
   const message: ChatUIMessage = {
-    id: "msg-1",
+    id: "msg-000000000001",
     role: "user",
     parts: [{ type: "text", text: "Hello" }],
     metadata: { timestamp: "2026-09-16T12:00:00.000Z" },

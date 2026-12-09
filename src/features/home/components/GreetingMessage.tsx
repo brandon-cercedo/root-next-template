@@ -3,6 +3,7 @@ import { escape } from "lodash";
 import TypingText from "@/components/ui/TypingText";
 import { getTimeOfDay } from "@/lib/utils/date";
 import { composeUserDisplayName } from "@/lib/utils/db/user";
+import { mergeClsx } from "@/lib/utils/styles";
 import { User } from "@/prisma/types/client";
 
 const NAME_COLORS: Readonly<string[]> = [
@@ -19,15 +20,24 @@ function getNameColor() {
 
 interface GreetingMessageProps {
   user: User;
+  className?: string;
 }
 
-export default function GreetingMessage({ user }: GreetingMessageProps) {
+export default function GreetingMessage({
+  user,
+  className,
+}: GreetingMessageProps) {
   const timeOfDay = getTimeOfDay();
   const name = escape(composeUserDisplayName(user));
   const nameColor = getNameColor();
 
   return (
-    <div className="min-h-19 p-5 text-center text-3xl font-semibold">
+    <div
+      className={mergeClsx(
+        "min-h-19 p-5 text-center text-3xl font-semibold",
+        className
+      )}
+    >
       <TypingText
         onInit={(typewriter) => {
           typewriter

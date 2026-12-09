@@ -11,14 +11,16 @@ RNT-73 and RNT-83. These decisions were settled in the idea-refine session:
   click outside always cancels. Saving unchanged text just exits edit mode.
 - Edit and retry are destructive: everything after the message is dropped.
 - Retry works on every assistant message, not only the last one.
-- While a message is being edited, Edit/Retry/Fork are disabled on all
-  messages and `ChatInput` is disabled. Copy stays enabled.
+- While a message is being edited, or a reply is in progress, Edit, Retry,
+  Fork and Copy are disabled on all messages. While editing, `ChatInput` is
+  disabled too.
 - A single JSON field, `ChatSession.actions`, stores the last fork, edit and
   retry, each as `{ …, timestamp }`. `parentId` lives inside it, not in a
-  column. The only reader is the "Forked from" link, which looks the parent
-  up in `user.chatSessions` and hides itself when the parent is gone.
-- Fork copies the prefix from the DB on the server and stores
-  `actions.fork`. The title becomes `"<title> (fork)"`.
+  column. The "Forked from" link looks the parent up with
+  `useChatSessions().getChat` and hides itself when the parent is gone.
+- Fork builds the prefix, the id and the title on the client, from the
+  messages the user sees. The server validates them, checks the parent and
+  stores `actions.fork`. The title becomes `"<title> (fork)"`.
   - From an assistant message: the prefix includes it, and the input starts
     empty.
   - From a user message: the prefix stops before it, and its text is
@@ -28,7 +30,7 @@ RNT-73 and RNT-83. These decisions were settled in the idea-refine session:
   - From the page, it opens in the page. From the side panel, it opens in the
     side panel.
 - `ChatCreatedAt` shows `… · Forked from <parent title>` as a link.
-- A small note in `TimestampTooltip`'s style goes after the actions row:
+- A small note in `TimestampTooltip`'s style goes above the actions row:
   "Edited here · 5m ago" (right-aligned) under the last edited user
   message, and "Retried here · 5m ago" (left-aligned) under the last
   retried reply.
@@ -63,14 +65,15 @@ text and `timestamp` change. For a retry, it's the user message before the
 retried reply. For a fork, it's the last message of the copied prefix. A
 later edit or retry on an earlier message can delete the
 message `lastMessageId` points to. That's acceptable because `actions`
-holds only the latest fork, edit and retry, and nothing reads `edit`.
+holds only the latest fork, edit and retry, and the "Edited" note simply
+hides when its message is gone.
 
 ## Phases
 
-| Phase | Scope | Ships on its own? |
-| -- | -- | -- |
+| Phase  | Scope                                                                  | Ships on its own?                                     |
+| ------ | ---------------------------------------------------------------------- | ----------------------------------------------------- |
 | **P0** | Schema change and migration: `ChatSession.actions` plus its JSON type. | Yes. The column is nullable and nothing reads it yet. |
-| **P1** | Feature changes: validation, utils, server, client state, UI, tests. | Needs P0. |
+| **P1** | Feature changes: validation, utils, server, client state, UI, tests.   | Needs P0.                                             |
 
 ## P0: Schema changes (migration)
 
@@ -87,19 +90,20 @@ the types and `prisma/utils/fake-data.ts`.
 `prisma/types.ts`, inside `namespace PrismaJson`:
 
 ```ts
-    type ChatSessionAction = {
-      lastMessageId: string; // last message kept; later ones were deleted
-      timestamp: string; // ISO
-    };
+type ChatSessionAction = {
+  lastMessageId: string; // last message kept; later ones were deleted
+  timestamp: string; // ISO
+};
 
-    type ChatSessionActions = {
-      fork?: ChatSessionAction & { parentId: string };
-      edit?: ChatSessionAction;
-      retry?: ChatSessionAction;
-    };
+type ChatSessionActions = {
+  fork?: ChatSessionAction & { parentId: string };
+  edit?: ChatSessionAction;
+  retry?: ChatSessionAction;
+};
 ```
 
 **P0 verification:**
+
 - `pnpm migrate --name add_chat_session_actions` creates the migration
   under `prisma/migrations/`, and it only adds a nullable `actions` column.
 - `pnpm type:check`, `pnpm lint` and `pnpm test` pass, with no feature code
@@ -117,27 +121,43 @@ const MessageIdSchema = z.string().min(16);
 
 // ChatUIMessageSchema: id: MessageIdSchema (was z.string())
 
-export const ForkChatSessionSchema = z.object({
-  parentId: z.uuidv7(),
-  messageId: MessageIdSchema,
-});
-
-const ChatMessageActionSchema = z.object({
-  type: z.enum(["edit", "retry"]),
+const ChatSessionActionSchema = z.object({
   lastMessageId: MessageIdSchema,
   timestamp: z.string(),
 });
 
+const ForkActionSchema = ChatSessionActionSchema.extend({
+  parentId: ChatIdSchema,
+});
+
+const ChatSessionActionsSchema = z.object({
+  fork: ForkActionSchema.optional(),
+  edit: ChatSessionActionSchema.optional(),
+  retry: ChatSessionActionSchema.optional(),
+});
+
+export const ForkChatSessionSchema = z
+  .object({
+    id: ChatIdSchema,
+    title: z.string().trim().min(1).max(TITLE_MAX_LENGTH),
+    messages: z.array(ChatUIMessageSchema).min(1),
+    action: ForkActionSchema,
+  })
+  .refine(
+    ({ messages, action }) => messages.at(-1)?.id === action.lastMessageId,
+    { message: "lastMessageId must be the last message" }
+  );
+
 export const UpdateChatMessageSchema = z.object({
-  id: z.uuidv7(),
+  id: ChatIdSchema,
   status: z.enum(ChatSessionStatus),
   messages: z.array(ChatUIMessageSchema),
-  action: ChatMessageActionSchema.optional(),
+  actions: ChatSessionActionsSchema.optional(),
 });
 ```
 
 The client sets the action `timestamp`, the same clock as message
-timestamps, so `getCurrentRetry` compares like with like. Every message id
+timestamps, so `getValidRetryAction` compares like with like. Every message id
 field uses `MessageIdSchema`. Test fixtures with short message ids (for
 example in `route.test.ts` and `actions.update.test.ts`) need 16-char ids.
 
@@ -157,40 +177,12 @@ export function getForkTitle(title: string) {
 }
 
 /**
- * Messages a fork starts with.
- * - Assistant: keeps the message, so the fork continues after it.
- * - User: drops the message and returns its text as a draft to reword.
- */
-export function getForkMessages({
-  messages,
-  messageId,
-}: {
-  messages: ChatUIMessage[];
-  messageId: string;
-}) {
-  const index = messages.findIndex((message) => message.id === messageId);
-  if (index === -1) {
-    return null;
-  }
-
-  const message = messages[index];
-  if (message.role === "assistant") {
-    return { messages: messages.slice(0, index + 1) };
-  }
-
-  return {
-    messages: messages.slice(0, index),
-    draft: getMessageText(message),
-  };
-}
-
-/**
  * The stored retry, if it still applies to this user message.
  * - Same id: the retry was on this message.
  * - Not older: an edit keeps the id but gets a newer timestamp, which
  *   replaces the retry.
  */
-export function getCurrentRetry({
+export function getValidRetryAction({
   actions,
   userMessage,
 }: {
@@ -208,7 +200,7 @@ export function getCurrentRetry({
 }
 ```
 
-The route's duration and the "Retried" note both use `getCurrentRetry`, so
+The route's duration and the "Retried" note both use `getValidRetryAction`, so
 they always agree.
 
 ### 3. Server
@@ -217,36 +209,42 @@ they always agree.
 into the stored `actions`, so an edit or retry keeps the existing `fork`:
 
 ```ts
-  const { id, status, action } = parsed.data;
-  const messages = parsed.data.messages as ChatUIMessage[];
-  const data: Prisma.ChatSessionUpdateInput = {
-    status,
-    messages,
-    lastMessageAt: getLastMessageAt(messages),
-  };
+const { id, status, actions } = parsed.data;
+const messages = parsed.data.messages as ChatUIMessage[];
+const data: Prisma.ChatSessionUpdateInput = {
+  status,
+  messages,
+  lastMessageAt: getLastMessageAt(messages),
+};
 
-  if (action) {
-    const chat = await getChatSession({ id, userId });
-    if (!chat) {
-      console.error(`[handleUpdateChatMessage] Chat not found: ${id}`);
-      return { success: false, message: "Chat not found" };
-    }
-
-    const { type, ...entry } = action;
-    data.actions = { ...chat.actions, [type]: entry };
+if (actions) {
+  const chat = await getChatSession({ id, userId });
+  if (!chat || chat.isArchived) {
+    console.error(
+      `[handleUpdateChatMessage] Chat not found or archived: ${id}`
+    );
+    return { success: false, message: "Chat not found or archived" };
   }
+
+  data.actions = { ...chat.actions, ...actions };
+}
 ```
 
 The existing `try { await updateChatSession(...) }` block then uses `data`.
-A missing chat returns a failure, like every other error in `actions.ts`,
+A missing or archived chat returns a failure, like every other error in
+`actions.ts`,
 so `resend` shows its error and leaves the messages untouched.
 
-`handleForkChatSession`, following `toggleArchivedChatSession`:
+`handleForkChatSession`, following `toggleArchivedChatSession`. The client
+sends the fork's id, title, messages and action. The server validates them,
+checks the parent and creates the row:
 
 ```ts
-export async function handleForkChatSession(input: {
-  parentId: string;
-  messageId: string;
+export async function handleForkChatSession(params: {
+  id: string;
+  title: string;
+  messages: ChatUIMessage[];
+  action: NonNullable<PrismaJson.ChatSessionActions["fork"]>;
 }) {
   const user = await getUser();
   if (!user) {
@@ -254,44 +252,34 @@ export async function handleForkChatSession(input: {
     return { success: false, message: "Unauthorized" };
   }
 
-  const parsed = ForkChatSessionSchema.safeParse(input);
+  const parsed = ForkChatSessionSchema.safeParse(params);
   if (!parsed.success) {
     console.error("[handleForkChatSession] Invalid data", parsed.error);
     return { success: false, message: "Invalid fork data" };
   }
 
-  const { parentId, messageId } = parsed.data;
-  const parent = await getChatSession({ id: parentId, userId: user.id });
+  const { id, title, action } = parsed.data;
+  const messages = parsed.data.messages as ChatUIMessage[];
+  const parent = await getChatSession({
+    id: action.parentId,
+    userId: user.id,
+  });
   if (!parent || parent.isArchived) {
     return { success: false, message: "Chat not available" };
   }
 
-  const fork = getForkMessages({
-    messages: parent.messages as ChatUIMessage[],
-    messageId,
-  });
-  if (!fork || fork.messages.length === 0) {
-    return { success: false, message: "Nothing to fork" };
-  }
+  const data: Prisma.ChatSessionUncheckedCreateInput = {
+    id,
+    title,
+    userId: user.id,
+    messages,
+    status: "ready",
+    lastMessageAt: getLastMessageAt(messages),
+    actions: { fork: action },
+  };
 
-  // `id` comes from the schema default: @default(uuid(7))
-  let chatId: string;
   try {
-    const chat = await createChatSession({
-      title: getForkTitle(parent.title),
-      userId: user.id,
-      messages: fork.messages,
-      status: "ready",
-      lastMessageAt: getLastMessageAt(fork.messages),
-      actions: {
-        fork: {
-          parentId,
-          lastMessageId: fork.messages[fork.messages.length - 1].id,
-          timestamp: new Date().toISOString(),
-        },
-      },
-    });
-    chatId = chat.id;
+    await createChatSession(data);
   } catch (error) {
     console.error("[handleForkChatSession] Failed to create", error);
     return { success: false, message: "Failed to fork chat" };
@@ -299,9 +287,13 @@ export async function handleForkChatSession(input: {
 
   revalidatePath(paths.dashboard.home(), "layout");
 
-  return { success: true, id: chatId, draft: fork.draft };
+  return { success: true };
 }
 ```
+
+The fork copies the messages the user sees, not the stored ones. The
+schema's `refine` keeps `action.lastMessageId` in step with the last copied
+message.
 
 `src/app/api/chat/route.ts`: `getInputAt` takes the stored actions, and
 `POST` passes `chat.actions` through `getOutputMetadata`:
@@ -315,13 +307,13 @@ function getInputAt({
   actions: PrismaJson.ChatSessionActions | null;
 }) {
   const userMessage = messages.findLast((message) => message.role === "user");
-  const retry = getCurrentRetry({ actions, userMessage });
+  const retry = getValidRetryAction({ actions, userMessage });
   const timestamp = retry?.timestamp ?? userMessage?.metadata?.timestamp;
   return timestamp ? new Date(timestamp) : undefined;
 }
 ```
 
-`getCurrentRetry` covers both safeguards: the `lastMessageId` match, and an
+`getValidRetryAction` covers both safeguards: the `lastMessageId` match, and an
 edit after a retry winning because its timestamp is newer.
 
 ### 4. Client state
@@ -330,22 +322,49 @@ edit after a retry winning because its timestamp is newer.
 `setMessages: chat.setMessages`.
 
 `src/features/chat/hooks/use-chat-session.tsx`. The draft is handed across
-navigation here and never put in the URL:
+navigation here and never put in the URL. `openChat` takes an object, opens
+the chat in the right surface and sets the draft when `text` is given:
 
 ```ts
+export type ChatVariant = "page" | "sidebar";
+export type DraftMode = "send" | "prefill";
+
 export type ChatDraft = {
-  chatId?: string; // undefined = a new, unsaved chat
-  variant: "page" | "sidebar";
+  id?: string; // undefined = a new, unsaved chat
+  variant: ChatVariant;
+  mode: DraftMode;
   text: string;
 };
 
 // in the context type
+openChat: (params?: Partial<ChatDraft>) => void;
 draft?: ChatDraft;
 setDraft: (draft?: ChatDraft) => void;
 
 // in the provider
-const [draft, setDraft] = useState<ChatDraft>();
+const openChat = ({
+  id,
+  variant = "sidebar",
+  mode = "prefill",
+  text,
+}: Partial<ChatDraft> = {}) => {
+  if (text) {
+    setDraft({ id, variant, mode, text });
+  }
+
+  if (variant === "page") {
+    router.push(id ? paths.dashboard.chat(id) : paths.dashboard.chats());
+    return;
+  }
+
+  // …existing sidebar logic: set chatId, open the offcanvas, and send the
+  // page to /dashboard/chats when it shows the same chat
+};
 ```
+
+`src/features/chat/hooks/use-chat-sessions.tsx`: `getChat(id?)` moves here
+from `useChatSession`. It looks the chat up in a `Map` built from
+`user.chatSessions`, so any component can find a chat by id.
 
 New file `src/features/chat/hooks/use-message-actions.ts` keeps `ChatSection`
 under 300 lines:
@@ -353,19 +372,21 @@ under 300 lines:
 ```ts
 export function useMessageActions(options: UseMessageActionsOptions) {
   const { chatId, messages, variant, setMessages, sendMessage } = options;
-  const router = useRouter();
-  const { openChat, setDraft } = useChatSession();
+  const { getChat } = useChatSessions();
+  const { openChat } = useChatSession();
   const [editingId, setEditingId] = useState<string>();
-  const [isPending, setIsPending] = useState(false);
+  const [forkChat, setForkChat] = useState<{ id: string; text?: string }>();
+  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const open = (id?: string) => {
-    if (variant === "sidebar") {
-      openChat(id);
+  // Open a fork once the revalidated chat list includes it
+  useEffect(() => {
+    if (!forkChat || !getChat(forkChat.id)) {
       return;
     }
-    router.push(id ? paths.dashboard.chat(id) : paths.dashboard.chats());
-  };
+    setForkChat(undefined);
+    openChat({ id: forkChat.id, variant, text: forkChat.text });
+  }, [forkChat, variant, getChat]);
 
   const resend = async ({
     messages: next,
@@ -382,7 +403,9 @@ export function useMessageActions(options: UseMessageActionsOptions) {
       id: chatId,
       status: "submitted",
       messages: next,
-      action: { type, lastMessageId, timestamp: new Date().toISOString() },
+      actions: {
+        [type]: { lastMessageId, timestamp: new Date().toISOString() },
+      },
     });
     setIsPending(false);
     if (!result.success) {
@@ -447,39 +470,52 @@ export function useMessageActions(options: UseMessageActionsOptions) {
   };
 
   const fork = async (messageId: string) => {
-    const forkMessages = getForkMessages({ messages, messageId });
-    if (!forkMessages) {
+    const index = messages.findIndex((message) => message.id === messageId);
+    if (index === -1) {
       return;
+    }
+
+    // Assistant: keep it. User: drop it and prefill its text as a draft.
+    const message = messages[index];
+    let trimmedMessages = messages.slice(0, index + 1);
+    let text: string | undefined;
+    if (message.role === "user") {
+      trimmedMessages = messages.slice(0, index);
+      text = getMessageText(message);
     }
 
     // First user message: nothing to copy, so open a new chat with the draft
-    if (forkMessages.messages.length === 0) {
-      setDraft({ variant, text: forkMessages.draft ?? "" });
-      open();
+    if (trimmedMessages.length === 0) {
+      openChat({ variant, text });
       return;
     }
 
-    setIsPending(true);
+    const id = uuidv7();
+    const parent = getChat(chatId);
     const result = await handleForkChatSession({
-      parentId: chatId,
-      messageId,
+      id,
+      title: getForkTitle(parent.title),
+      messages: trimmedMessages,
+      action: {
+        parentId: chatId,
+        lastMessageId: trimmedMessages[trimmedMessages.length - 1].id,
+        timestamp: new Date().toISOString(),
+      },
     });
-    setIsPending(false);
-    if (!result.success || !result.id) {
+    if (!result.success) {
       setError("Failed to fork chat. Please try again.");
       return;
     }
-    if (result.draft) {
-      setDraft({ chatId: result.id, variant, text: result.draft });
-    }
-    open(result.id);
+
+    // Opened by an effect once `getChat(id)` finds the revalidated chat
+    setForkChat({ id, text });
   };
 
   return {
     editingId,
     isPending,
     error,
-    startEdit: setEditingId,
+    setEditingId,
     cancelEdit: () => setEditingId(undefined),
     edit,
     retry,
@@ -762,7 +798,7 @@ const isEdited = edit?.lastMessageId === message.id;
 const retriedIndex = messages.findIndex(
   (item) => item.id === chatActions?.retry?.lastMessageId
 );
-const retry = getCurrentRetry({
+const retry = getValidRetryAction({
   actions: chatActions,
   userMessage: messages[retriedIndex],
 });
@@ -786,6 +822,14 @@ const isActive = !isArchived;
   /* existing bubble */
 )}
 
+{/* Placed above the actions row; hidden while streaming or editing */}
+{!isAnimating && !isEditing && isEdited && edit && (
+  <MessageActionAt type="edit" timestamp={edit.timestamp} />
+)}
+{!isAnimating && !isEditing && isRetried && retry && (
+  <MessageActionAt type="retry" timestamp={retry.timestamp} />
+)}
+
 {!isAnimating && !isEditing && (
   <MessageActions
     role={message.role}
@@ -794,16 +838,8 @@ const isActive = !isArchived;
     isDisabled={isDisabled}
     onFork={isActive ? () => actions.fork(message.id) : undefined}
     onRetry={isActive && !isUser ? () => actions.retry(message.id) : undefined}
-    onEdit={isActive && isUser ? () => actions.startEdit(message.id) : undefined}
+    onEdit={isActive && isUser ? () => actions.setEditingId(message.id) : undefined}
   />
-)}
-
-{/* Placed after the actions row; hidden while streaming or editing */}
-{!isAnimating && !isEditing && isEdited && edit && (
-  <MessageActionAt type="edit" timestamp={edit.timestamp} />
-)}
-{!isAnimating && !isEditing && isRetried && retry && (
-  <MessageActionAt type="retry" timestamp={retry.timestamp} />
 )}
 ```
 
@@ -818,18 +854,7 @@ editor effect.
 
 ```tsx
 const { draft, setDraft } = useChatSession();
-const [initialInput] = useState(() => {
-  const isMatch = draft?.variant === variant && draft.chatId === chatId;
-  return isMatch ? draft.text : undefined;
-});
-
-useEffect(() => {
-  if (!initialInput) {
-    return;
-  }
-  setDraft(undefined);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- consume once
-}, []);
+const isValidDraft = isTargetDraft({ draft, chatId, variant });
 
 const actions = useMessageActions({
   chatId: id,
@@ -850,79 +875,82 @@ const error = saveError ?? actions.error ?? agentError?.message;
   isArchived={isArchived}
 />
 <ChatInput
-  defaultValue={initialInput}
+  draft={isValidDraft ? draft : undefined}
+  onDraft={() => setDraft(undefined)}
   disabled={isLoading || actions.isPending || isArchived || isEditing}
   …
 />
 ```
 
-`src/features/chat/components/ChatInput.tsx`: add the prop
-`defaultValue?: string` and initialize with
-`useState(defaultValue ?? "")`.
+`src/features/chat/utils.ts`: `isTargetDraft({ draft, chatId, variant })`
+matches a draft to the chat it was made for: the same `variant`, and the
+same saved `id` (or no `id` for a new chat).
+
+`src/features/chat/components/ChatInput.tsx`: add the props
+`draft?: ChatDraft` and `onDraft?: () => void`. `useRun(draft, handleDraft)`
+applies each draft once: `onDraft` clears it, `"prefill"` sets the input,
+and `"send"` also sends it.
 
 `src/features/chat/components/ChatCreatedAt.tsx`. `user.chatSessions` comes
 from `listChatSessions`, which includes archived chats. A deleted parent is
-simply not found, so the link hides:
+simply not found, so the link hides. `ChatForkedFrom` renders the link:
 
 ```tsx
-export default function ChatCreatedAt({ chat, variant }: Props) {
-  const { user } = useUser();
+function ChatForkedFrom({ parentId, variant }: ChatForkedFromProps) {
+  const { getChat } = useChatSessions();
   const { openChat } = useChatSession();
-  if (!chat) {
+
+  const parent = getChat(parentId);
+  if (!parent) {
     return null;
   }
 
-  const parentId = chat.actions?.fork?.parentId;
-  const parent = user.chatSessions.find((session) => session.id === parentId);
-
   return (
-    <div className="py-2.5 text-center text-xs text-gray-500 ...">
-      {moment(chat.createdAt).format("MMM D [at] h:mm A")}
-      {parent && (
-        <Fragment>
-          {" · Forked from "}
-          {variant === "sidebar" ? (
-            <button
-              type="button"
-              className="underline"
-              onClick={() => openChat(parent.id)}
-            >
-              {parent.title}
-            </button>
-          ) : (
-            <Link
-              href={paths.dashboard.chat(parent.id)}
-              className="underline"
-            >
-              {parent.title}
-            </Link>
-          )}
-        </Fragment>
+    <Fragment>
+      {" · Forked from "}
+      {variant === "sidebar" ? (
+        <button
+          type="button"
+          className="underline hover:text-blue-600 …"
+          onClick={() => openChat({ id: parent.id })}
+        >
+          {parent.title}
+        </button>
+      ) : (
+        <Link
+          href={paths.dashboard.chat(parent.id)}
+          className="underline hover:text-blue-600 …"
+        >
+          {parent.title}
+        </Link>
       )}
-    </div>
+    </Fragment>
   );
 }
+
+// in ChatCreatedAt, after the date
+<ChatForkedFrom parentId={chat.actions?.fork?.parentId} variant={variant} />;
 ```
 
 ### 6. Tests (logic only, no React component tests)
+
 - `features/chat/__tests__/utils.test.ts`:
-  - `getForkMessages` for assistant, user, first user and unknown id.
   - `getForkTitle` adds the suffix, stays within `TITLE_MAX_LENGTH`, and
     never cuts a word in half.
-  - `getCurrentRetry`: returns the retry when the id matches and it isn't
-    older than the message; returns `undefined` for no retry, a different
-    id, or a later edit of the same message.
+  - `getValidRetryAction`: returns the retry when the id matches and it isn't
+    older than the message, including the same timestamp; returns
+    `undefined` for no retry, a different id, or a later edit of the same
+    message.
 - New `features/chat/__tests__/actions.fork.test.ts`, mocked like
   `actions.archive.test.ts`:
-  - unauthorized, invalid input (including a `messageId` under 16 chars),
-    missing or archived parent, empty prefix
-  - a successful fork creates the expected row (title, `status`,
-    `actions.fork` with `parentId`, `lastMessageId` set to the prefix's last
-    message, and `timestamp`), returns the created
-    row's `id`, and calls revalidate
-- `features/chat/__tests__/actions.update.test.ts`: with an `action`, the
-  update merges it into the stored `actions` and keeps `fork`; with an
-  `action` and a missing chat, it fails without updating; without one,
+  - unauthorized; invalid input: no messages, a blank title, a
+    `lastMessageId` that isn't the last message, an invalid id or
+    `parentId`; missing or archived parent
+  - a successful fork creates the row with the given id, title, messages,
+    `status: "ready"` and `actions.fork`, and calls revalidate
+- `features/chat/__tests__/actions.update.test.ts`: with `actions`, the
+  update merges them into the stored `actions` and keeps `fork`; with a
+  missing or archived chat, it fails without updating; without them,
   `actions` is untouched.
 - `app/api/chat/__tests__/route.test.ts`: the duration uses
   `actions.retry.timestamp` when its `lastMessageId` is the last user message
@@ -935,13 +963,14 @@ export default function ChatCreatedAt({ chat, variant }: Props) {
     mode; a failed save keeps the editor open
   - retry trims the messages and persists `action: retry` with the
     preceding user message id
-  - fork routes by variant and sets the draft; first-message fork skips the
-    server
+  - fork opens in the same variant with the draft; first-message fork skips
+    the server; the fork opens only once `getChat` finds it
   - a persist or fork failure sets the error
 - `features/chat/hooks/__tests__/use-chat-session.test.tsx`: draft set and
   clear.
 
 ### 7. P1 verification
+
 1. Work on the branch `brandon-cercedo/rnt-52-add-edit-retry-fork-actions`,
    with P0 applied.
 2. Run `pnpm type:check`, `pnpm lint` and `pnpm test`. Run `pnpm test:all`
@@ -965,8 +994,8 @@ export default function ChatCreatedAt({ chat, variant }: Props) {
    - **Fork a user message**: the input is prefilled.
    - **Fork the first message**: a new chat opens with the draft.
    - **Side-panel fork race:** check that the fork appears without flashing
-     the greeting. This relies on `revalidatePath` refreshing
-     `user.chatSessions` before `openChat` runs.
+     the greeting. The hook waits until `getChat` finds the revalidated fork
+     before it calls `openChat`.
    - **Archived chat**: no Edit, Retry or Fork buttons, but Copy still
      works.
    - **While streaming**: the actions are disabled.

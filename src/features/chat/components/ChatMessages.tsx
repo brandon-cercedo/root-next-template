@@ -2,6 +2,7 @@
 
 import { type ChatStatus } from "ai";
 import clsx from "clsx";
+import { Fragment } from "react/jsx-runtime";
 
 import Pet from "@/components/pet/Pet";
 import ClampedContainer from "@/components/ui/ClampedContainer";
@@ -11,11 +12,16 @@ import {
 } from "@/features/chat/schema/tools";
 import { getMessagePetParts, getMessageText } from "@/features/chat/utils";
 import { useFlag } from "@/hooks/use-flag";
+import { isChatWorking } from "@/lib/utils/db/chat";
 
 import LoadingMessage from "./LoadingMessage";
 import MessageMarkdown from "./markdown/MessageMarkdown";
-import MessageActions from "./MessageActions";
+import MessageActionAt from "./message-actions/MessageActionAt";
+import MessageActions from "./message-actions/MessageActions";
+import MessageEditor from "./MessageEditor";
 
+import type { ChatVariant } from "@/features/chat/hooks/use-chat-session";
+import type { MessageActionsType } from "@/features/chat/hooks/use-message-actions";
 import type { ChatUIMessage } from "@/types/chat";
 
 function MessageSteps({ message }: { message: ChatUIMessage }) {
@@ -70,31 +76,73 @@ function MessagePets({ message, isDebug }: MessagePetsProps) {
   );
 }
 
+type VariantStyles = {
+  editorContainer?: string;
+};
+
+const VARIANT_STYLES: Record<ChatVariant, VariantStyles> = {
+  page: {},
+  sidebar: {
+    editorContainer: "shadow-none focus-within:shadow-none",
+  },
+};
+
 type ChatMessageProps = {
+  index: number;
   message: ChatUIMessage;
-  isAnimating: boolean;
+  messages: ChatUIMessage[];
+  status: ChatStatus;
+  actions: MessageActionsType;
+  chatActions?: PrismaJson.ChatSessionActions | null;
+  isArchived: boolean;
   isDebug: boolean;
   isUserMarkdown: boolean;
+  variant: ChatVariant;
 };
 
 function ChatMessage({
+  index,
   message,
-  isAnimating,
+  messages,
+  status,
+  actions,
+  chatActions,
+  isArchived,
   isDebug,
   isUserMarkdown,
+  variant,
 }: ChatMessageProps) {
   const text = getMessageText(message);
   const isUser = message.role === "user";
+  const isLastAssistantMessage =
+    index === messages.length - 1 && message.role === "assistant";
+  const isAnimating = isLastAssistantMessage && status === "streaming";
+  const isReplying = isLastAssistantMessage && isChatWorking(status);
   const metadata = message.metadata;
+  const isEditing = actions.editingId === message.id;
+  const disabled =
+    isChatWorking(status) || !!actions.editingId || actions.isLoading;
+  const showActions = !isReplying && !isEditing;
+  const styles = VARIANT_STYLES[variant];
 
   return (
     <div
       key={message.id}
       className={clsx("group/message flex w-full flex-col gap-1", {
-        "max-w-4/5 items-end self-end": isUser,
+        "max-w-4/5 items-end self-end": isUser && !isEditing,
       })}
     >
-      {isUser && (
+      {isUser && isEditing && (
+        <MessageEditor
+          text={text}
+          disabled={actions.isLoading}
+          containerClassName={styles.editorContainer}
+          onSend={(value) => actions.edit({ messageId: message.id, value })}
+          onCancel={actions.cancelEdit}
+        />
+      )}
+
+      {isUser && !isEditing && (
         <div className="w-fit space-y-3 rounded-2xl rounded-br-md border border-gray-200 bg-white p-4 py-2.5 text-sm text-gray-800 shadow-xs dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:shadow-none">
           <ClampedContainer className="max-h-24.5">
             {isUserMarkdown ? (
@@ -117,8 +165,25 @@ function ChatMessage({
         <MessageSteps message={message} />
       )}
 
-      {!isAnimating && (
-        <MessageActions role={message.role} text={text} metadata={metadata} />
+      {showActions && (
+        <Fragment>
+          <MessageActionAt
+            message={message}
+            messages={messages}
+            chatActions={chatActions}
+          />
+
+          <MessageActions
+            role={message.role}
+            text={text}
+            metadata={metadata}
+            disabled={disabled}
+            isArchived={isArchived}
+            onFork={() => actions.fork(message.id)}
+            onRetry={() => actions.retry(message.id)}
+            onEdit={() => actions.setEditingId(message.id)}
+          />
+        </Fragment>
       )}
     </div>
   );
@@ -127,9 +192,20 @@ function ChatMessage({
 type ChatMessagesProps = {
   messages: ChatUIMessage[];
   status: ChatStatus;
+  actions: MessageActionsType;
+  chatActions?: PrismaJson.ChatSessionActions | null;
+  isArchived: boolean;
+  variant: ChatVariant;
 };
 
-export default function ChatMessages({ messages, status }: ChatMessagesProps) {
+export default function ChatMessages({
+  messages,
+  status,
+  actions,
+  chatActions,
+  isArchived,
+  variant,
+}: ChatMessagesProps) {
   const { values } = useFlag();
   const isDebug = Boolean(values?.["client-debug"]);
   const isUserMarkdown = Boolean(values?.["user-message-markdown"]);
@@ -140,22 +216,21 @@ export default function ChatMessages({ messages, status }: ChatMessagesProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      {messages.map((message, index) => {
-        const isAnimating =
-          index === messages.length - 1 &&
-          status === "streaming" &&
-          message.role === "assistant";
-
-        return (
-          <ChatMessage
-            key={message.id}
-            message={message}
-            isAnimating={isAnimating}
-            isDebug={isDebug}
-            isUserMarkdown={isUserMarkdown}
-          />
-        );
-      })}
+      {messages.map((message, index) => (
+        <ChatMessage
+          key={message.id}
+          index={index}
+          message={message}
+          messages={messages}
+          status={status}
+          actions={actions}
+          chatActions={chatActions}
+          isArchived={isArchived}
+          isDebug={isDebug}
+          isUserMarkdown={isUserMarkdown}
+          variant={variant}
+        />
+      ))}
       <LoadingMessage status={status} />
     </div>
   );

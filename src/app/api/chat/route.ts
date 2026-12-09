@@ -16,7 +16,7 @@ import { CHAT_MODEL, CHAT_SYSTEM_PROMPT } from "@/features/chat/config";
 import { ChatRequestSchema } from "@/features/chat/schema/chat";
 import { createChatTools } from "@/features/chat/services/tools/create-chat-tools";
 import { createRepairToolCall } from "@/features/chat/services/tools/create-repair-tool-call";
-import { getLastMessageAt } from "@/features/chat/utils";
+import { getValidRetryAction, getLastMessageAt } from "@/features/chat/utils";
 import { paths } from "@/lib/config/paths";
 import { serverDebugFlag } from "@/lib/flags";
 import { Prisma } from "@/prisma/types/generated/browser";
@@ -55,18 +55,33 @@ function getUpdateData({
   return data;
 }
 
-function getInputAt(messages: ChatUIMessage[]) {
-  const userMessage = [...messages]
-    .reverse()
-    .find((message) => message.role === "user");
-  const timestamp = userMessage?.metadata?.timestamp;
+/**
+ * @note A retry resends an old user message, so it must measures from the
+ * retry timestamp.
+ */
+function getInputAt({
+  messages,
+  actions,
+}: {
+  messages: ChatUIMessage[];
+  actions: PrismaJson.ChatSessionActions | null;
+}) {
+  const userMessage = messages.findLast((message) => message.role === "user");
+  const retryAction = getValidRetryAction({ actions, userMessage });
+  const timestamp = retryAction?.timestamp ?? userMessage?.metadata?.timestamp;
   return timestamp ? new Date(timestamp) : undefined;
 }
 
-function getOutputMetadata(messages: ChatUIMessage[]) {
+function getOutputMetadata({
+  messages,
+  actions,
+}: {
+  messages: ChatUIMessage[];
+  actions: PrismaJson.ChatSessionActions | null;
+}) {
   const outputAt = new Date();
 
-  const inputAt = getInputAt(messages);
+  const inputAt = getInputAt({ messages, actions });
   const timestamp = outputAt.toISOString();
   const durationMs = inputAt
     ? outputAt.getTime() - inputAt.getTime()
@@ -174,7 +189,7 @@ export async function POST(req: Request) {
       generateMessageId: generateId,
       messageMetadata: ({ part }) => {
         if (part.type === "finish") {
-          return getOutputMetadata(messages);
+          return getOutputMetadata({ messages, actions: chat.actions });
         }
       },
       onEnd: async ({ messages, isAborted, finishReason }) => {

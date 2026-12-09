@@ -6,13 +6,12 @@ import { v7 as uuidv7 } from "uuid";
 
 import { OVERLAY_IDS } from "@/components/constants";
 import { useOverlay } from "@/hooks/use-overlay";
-import { useUser } from "@/hooks/use-user";
 import { paths } from "@/lib/config/paths";
 import { ChatSession } from "@/prisma/types/generated/browser";
 
 export type ChatVariant = "page" | "sidebar";
 
-export type DraftMode = "prefill" | "send";
+export type DraftMode = "send" | "prefill";
 
 export type ChatDraft = {
   id?: string;
@@ -27,7 +26,6 @@ type ChatSessionContextType = {
   key: string;
   setChatId: (id?: string) => void;
   setIsOffcanvasOpen: (isOpen: boolean) => void;
-  getChat: () => ChatSession | undefined;
   isOpen: (id: string) => boolean;
   openChat: (params?: Partial<ChatDraft>) => void;
   closeChat: (id?: string) => void;
@@ -36,7 +34,7 @@ type ChatSessionContextType = {
   pageChat?: ChatSession;
   setPageChat: (chat?: ChatSession) => void;
 
-  // Draft chat (command palette)
+  // Draft chat (command palette, fork)
   draft?: ChatDraft;
   setDraft: (draft?: ChatDraft) => void;
 };
@@ -52,17 +50,12 @@ const ChatSessionContext = createContext<ChatSessionContextType | undefined>(
  */
 export function ChatSessionProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const { user } = useUser();
   const { open, close } = useOverlay();
   const [chatId, setChatId] = useState<string | undefined>();
   const [key, setKey] = useState(() => uuidv7());
   const [pageChat, setPageChat] = useState<ChatSession>();
   const [isOffcanvasOpen, setIsOffcanvasOpen] = useState(false);
   const [draft, setDraft] = useState<ChatDraft>();
-
-  const getChat = () => {
-    return user.chatSessions.find((session) => session.id === chatId);
-  };
 
   /**
    * Checks if a chat is open in either the chat page or the offcanvas.
@@ -77,7 +70,7 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
   };
 
   /**
-   * Open a chat in the sidebar (default) or the chat page.
+   * Opens a chat in the sidebar (default) or the chat page.
    *
    * @note With `text`, it also sets the draft for the target chat.
    */
@@ -131,7 +124,6 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
         key,
         setChatId,
         setIsOffcanvasOpen,
-        getChat,
         isOpen,
         openChat,
         closeChat,

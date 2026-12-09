@@ -8,16 +8,21 @@ import {
   createChatSession,
   deleteAllChatSessions,
   deleteChatSession,
+  getChatSession,
   updateChatSession,
 } from "@/services/chat-session";
 
 import {
   CreateChatSessionSchema,
+  ForkChatSessionSchema,
   UpdateChatMessageSchema,
 } from "./schema/chat";
 import { getLastMessageAt } from "./utils";
 
-import type { ChatSessionStatus } from "@/prisma/types/generated/browser";
+import type {
+  ChatSessionStatus,
+  Prisma,
+} from "@/prisma/types/generated/browser";
 import type { ChatUIMessage } from "@/types/chat";
 
 export async function handleCreateChatSession(params: {
@@ -62,6 +67,7 @@ export async function handleUpdateChatMessage(params: {
   id: string;
   status: ChatSessionStatus;
   messages: ChatUIMessage[];
+  actions?: PrismaJson.ChatSessionActions;
 }) {
   const userId = await getUserId();
   if (!userId) {
@@ -74,22 +80,81 @@ export async function handleUpdateChatMessage(params: {
     console.error("[handleUpdateChatMessage] Invalid data", parsed.error);
     return { success: false, message: "Invalid chat message data" };
   }
-  const data = parsed.data;
-  const messages = data.messages as ChatUIMessage[];
+  const { id, status, actions } = parsed.data;
+  const messages = parsed.data.messages as ChatUIMessage[];
+  const data: Prisma.ChatSessionUpdateInput = {
+    status,
+    messages,
+    lastMessageAt: getLastMessageAt(messages),
+  };
+
+  if (actions) {
+    const chat = await getChatSession({ id, userId });
+    if (!chat || chat.isArchived) {
+      console.error(
+        `[handleUpdateChatMessage] Chat not found or archived: ${id}`
+      );
+      return { success: false, message: "Chat not found or archived" };
+    }
+
+    data.actions = { ...chat.actions, ...actions };
+  }
 
   try {
-    await updateChatSession({
-      id: data.id,
-      userId,
-      data: {
-        status: data.status,
-        messages,
-        lastMessageAt: getLastMessageAt(messages),
-      },
-    });
+    await updateChatSession({ id, userId, data });
   } catch (error) {
     console.error("[handleUpdateChatMessage] Failed to update", error);
     return { success: false, message: "Failed to save message" };
+  }
+
+  revalidatePath(paths.dashboard.home(), "layout");
+
+  return { success: true };
+}
+
+export async function handleForkChatSession(params: {
+  id: string;
+  title: string;
+  messages: ChatUIMessage[];
+  action: NonNullable<PrismaJson.ChatSessionActions["fork"]>;
+}) {
+  const user = await getUser();
+  if (!user) {
+    console.error("[handleForkChatSession] User not authenticated");
+    return { success: false, message: "Unauthorized" };
+  }
+
+  const parsed = ForkChatSessionSchema.safeParse(params);
+  if (!parsed.success) {
+    console.error("[handleForkChatSession] Invalid data", parsed.error);
+    return { success: false, message: "Invalid fork data" };
+  }
+
+  const { id, title, action } = parsed.data;
+  const messages = parsed.data.messages as ChatUIMessage[];
+  const parent = await getChatSession({
+    id: action.parentId,
+    userId: user.id,
+  });
+  if (!parent || parent.isArchived) {
+    return { success: false, message: "Chat not available" };
+  }
+
+  const data: Prisma.ChatSessionUncheckedCreateInput = {
+    id,
+    title,
+    userId: user.id,
+    messages,
+    status: "ready",
+    lastMessageAt: getLastMessageAt(messages),
+    actions: { fork: action },
+  };
+
+  try {
+    await createChatSession(data);
+  } catch (error) {
+    console.error("[handleForkChatSession] Failed to create", error);
+    return { success: false, message: "Failed to fork chat" };
   }
 
   revalidatePath(paths.dashboard.home(), "layout");

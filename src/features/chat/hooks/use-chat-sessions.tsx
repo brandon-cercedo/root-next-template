@@ -4,11 +4,16 @@ import {
   createContext,
   useCallback,
   useContext,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
 
+import { useUser } from "@/hooks/use-user";
+import { ChatSession } from "@/prisma/types/generated/browser";
+
 type ChatSessionsContextType = {
+  getChat: (id?: string) => ChatSession | undefined;
   isRead: (id: string) => boolean;
   setIsRead: (id: string, nextIsRead: boolean) => void;
 };
@@ -23,8 +28,24 @@ const ChatSessionsContext = createContext<ChatSessionsContextType | undefined>(
  * @note `unreadIds`: ids of the chats with a reply the user has not seen.
  */
 export function ChatSessionsProvider({ children }: { children: ReactNode }) {
+  const { user } = useUser();
   const [unreadIds, setUnreadIds] = useState<ReadonlySet<string>>(
     () => new Set()
+  );
+
+  const chatsById = useMemo(
+    () => new Map(user.chatSessions.map((chat) => [chat.id, chat])),
+    [user.chatSessions]
+  );
+
+  const getChat = useCallback(
+    (id?: string) => {
+      if (!id) {
+        return;
+      }
+      return chatsById.get(id);
+    },
+    [chatsById]
   );
 
   const isRead = (id: string) => !unreadIds.has(id);
@@ -47,7 +68,7 @@ export function ChatSessionsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <ChatSessionsContext.Provider value={{ isRead, setIsRead }}>
+    <ChatSessionsContext.Provider value={{ getChat, isRead, setIsRead }}>
       {children}
     </ChatSessionsContext.Provider>
   );
