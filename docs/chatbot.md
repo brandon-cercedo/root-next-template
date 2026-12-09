@@ -13,6 +13,8 @@ answers, **UI keyboard commands**, and an in-chat **pet** via tools:
   send; update on stream end).
 - The same chat also opens in a right-side **chat sidebar**
   (`ChatOffcanvas`) on any dashboard page, without blocking the page.
+- Messages have **edit, retry, fork and copy** actions (see
+  [Message actions](#message-actions)).
 
 ### Defaults
 
@@ -43,6 +45,7 @@ answers, **UI keyboard commands**, and an in-chat **pet** via tools:
 | Server message metadata          | Assistant `timestamp` / `durationMs` stamped in the API     |
 | Client user timestamp            | User `timestamp` stamped on send for immediate UI           |
 | `ChatSessionProvider` `key`      | Remount the sidebar chat on switch; keep it on first create |
+| `ChatSession.actions` JSON       | Last fork, edit and retry in one nullable field             |
 
 ## Flow
 
@@ -59,11 +62,12 @@ flowchart TD
   NewChat["/dashboard/chats"] --> FirstSend["First send"]
   Existing["/dashboard/chats/id"] --> Load["getChatSession"]
   Load --> Seed["useAgent seeds initialMessages if no live Chat"]
-  OpenChat["openChat({ id, variant, mode, text })"] -->|sidebar| ChatSidebar["ChatOffcanvas"]
-  OpenChat -.->|page| ChatPage["router.push chat page"]
-  OpenChat -->|text| Draft["setDraft → ChatSection isTargetDraft → ChatInput draft"]
-  ChatSidebar -.->|on chat page| Redirect["router.push /dashboard/chats"]
-  ChatSidebar -->|id| SidebarExisting["getChat from user.chatSessions"]
+  OpenChat["openChat({ id?, variant, mode?, text? })"] -->|sidebar| ChatSidebar["ChatOffcanvas"]
+  OpenChat -->|page + id| Existing
+  OpenChat -->|page, no id| NewChat
+  OpenChat -.->|text| Draft["setDraft → ChatSection isTargetDraft → ChatInput prefills or sends"]
+  ChatSidebar -.->|same chat on page| Redirect["router.push /dashboard/chats"]
+  ChatSidebar -->|id| SidebarExisting["useChatSessions → getChat(id)"]
   ChatSidebar -->|no id| SidebarNew["New chat"]
   SidebarNew --> FirstSend
   SidebarExisting --> Seed
@@ -142,12 +146,14 @@ Some relevant details:
 - **Draft (`ChatDraft`):** `openChat({ id, variant, mode, text })` routes
   by `variant` (`"sidebar"` by default, or `"page"`) and, with `text`,
   stores a draft in `ChatSessionProvider`.
-  - `ChatInput` watches the `draft` prop: it prefills the input and, when
-    `mode` (`DraftMode`) is `"send"`, sends it.
+  - `ChatSection` passes it to `ChatInput` only when `isTargetDraft`
+    matches; `ChatInput` prefills the input and, when `mode` (`DraftMode`)
+    is `"send"`, sends it.
   - `useRun(draft, handleDraft)` handles each draft object once. Strict
     Mode, Fast Refresh and `<Activity>` re-run effects with the same object,
     and those runs are skipped.
   - The command palette uses it: Tab sends search text to a new sidebar chat.
+  - Fork uses it: forking from a user message prefills its text.
 - **`client-debug`:** Logs section state, shows non-text **Steps**
   under assistant bubbles, and logs `showPet` parts with invalid input.
 - **`server-debug`:** Logs chat input and `streamText` `onEnd` output in
@@ -273,6 +279,57 @@ flowchart TD
     `lastAssistantMessageIsCompleteWithToolCalls` → new POST
 12. **Model continues with tool result** (Model) — May answer in
     text; `stopWhen: stepCountIs(5)`
+
+### Message actions
+
+Actions are shown under each message on hover:
+
+| Action | On message | What it does                                                         |
+| ------ | ---------- | -------------------------------------------------------------------- |
+| Fork   | Both       | New chat with the messages up to it; the source chat stays as is     |
+| Retry  | Assistant  | Drops the reply and everything after it, then asks again             |
+| Edit   | User       | Enable inline `MessageEditor`; drops everything after it and resends |
+| Copy   | Both       | Copies the message text                                              |
+
+- **Visibility:**
+  - Fork, Retry and Edit are hidden on archived chats.
+  - The reply in progress hides all its actions until it's ready (`isReplying`).
+  - The other messages show them disabled while the chat works, a message is
+    being edited, or an action is saving.
+- **Notes:** `MessageActionAt` shows "Edited here" under the last edited user
+  message and "Retried here" under the last retried reply, above the actions
+  row.
+- **Edit:**
+  - Opens the inline `MessageEditor` in place of the user bubble.
+  - Enter or the send button saves; Esc or a click outside cancels.
+    Unchanged text just closes the editor; empty text keeps it open.
+  - Trim and saves the messages before it plus the edited message (same id,
+    new text and timestamp) with `handleUpdateChatMessage`, and merges
+    `actions.edit` (`{ lastMessageId, timestamp }`) into `ChatSession.actions`.
+  - Then `setMessages` and `sendMessage()` stream a new reply.
+  - If the save fails, the editor stays open with the rewritten text.
+- **Retry:**
+  - `getRetryMessages` finds the reply and the user message before it.
+  - Trim and saves the messages before the reply with `handleUpdateChatMessage`
+    and merges `actions.retry` (`lastMessageId` = that user message) into
+    `ChatSession.actions`.
+  - Then `setMessages` and `sendMessage()` stream a new reply.
+  - `getValidRetryAction` keeps a retry only while it's on that user message
+    and not older than its latest edit. Also, while valid, the route measures
+    "Worked for" from the retry timestamp instead of the user message.
+- **Fork:**
+  - The client builds the id (`uuidv7`), the title (`getForkTitle`) and the
+    messages the user sees.
+  - `handleForkChatSession` validates them (`ForkChatSessionSchema`), checks
+    the parent and creates the chat with `actions.fork`.
+  - The fork opens in the same surface (page or side panel) once
+    `getChat(id)` finds the revalidated chat.
+  - `ChatCreatedAt` shows a "Forked from" link to the parent while it
+    exists.
+  - From an assistant message: the messages up to and including it.
+  - From a user message: the messages before it, with its text as a draft.
+  - From the first user message: no chat is created; a new chat opens with
+    the draft.
 
 ## Considerations
 

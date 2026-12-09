@@ -55,7 +55,7 @@ vi.mock("ai", async (importOriginal) => {
 const validBody = {
   messages: [
     {
-      id: "msg-1",
+      id: "msg-000000000001",
       role: "user",
       parts: [{ type: "text", text: "What is Next.js?" }],
       metadata: { timestamp: "2026-09-16T12:00:00.000Z" },
@@ -181,9 +181,9 @@ describe("POST /api/chat", () => {
       });
 
       const persistedMessages = [
-        { id: "msg-1", role: "user" },
+        { id: "msg-000000000001", role: "user" },
         {
-          id: "msg-2",
+          id: "msg-000000000002",
           role: "assistant",
           metadata: { timestamp: "2026-09-16T12:00:01.000Z" },
         },
@@ -224,7 +224,7 @@ describe("POST /api/chat", () => {
 
   it("should persist aborted status onEnd when stream is aborted", async () => {
     await post();
-    const messages = [{ id: "msg-1", role: "user" }];
+    const messages = [{ id: "msg-000000000001", role: "user" }];
     await mockToUIMessageStream.mock.calls[0]![0].onEnd({
       messages,
       isAborted: true,
@@ -251,7 +251,7 @@ describe("POST /api/chat", () => {
       mockStreamText.mock.calls[0]![0].onError({
         error: new Error("Incorrect API key"),
       });
-      const messages = [{ id: "msg-1", role: "user" }];
+      const messages = [{ id: "msg-000000000001", role: "user" }];
       await mockToUIMessageStream.mock.calls[0]![0].onEnd({
         messages,
         isAborted: false,

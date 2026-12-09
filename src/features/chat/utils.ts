@@ -1,5 +1,6 @@
 import { generateId, isToolUIPart, type ChatStatus, type UIMessage } from "ai";
 import { truncate } from "lodash";
+import moment from "moment";
 
 import { TITLE_MAX_LENGTH } from "@/features/chat/schema/chat";
 import { isChatWorking } from "@/lib/utils/db/chat";
@@ -53,6 +54,63 @@ export function getChatTitle(text: string) {
     omission: "",
     separator: " ",
   });
+}
+
+const FORK_SUFFIX = " (fork)";
+
+export function getForkTitle(title: string) {
+  const trimmedTitle = truncate(title, {
+    length: TITLE_MAX_LENGTH - FORK_SUFFIX.length,
+    omission: "",
+    separator: " ",
+  });
+  return `${trimmedTitle.trimEnd()}${FORK_SUFFIX}`;
+}
+
+/**
+ * Return the assistant message and the user message right before it.
+ *
+ * @param messageId - The id of an assistant message.
+ */
+export function getRetryMessages({
+  messages,
+  messageId,
+}: {
+  messages: ChatUIMessage[];
+  messageId: string;
+}) {
+  const index = messages.findIndex((message) => message.id === messageId);
+  const assistantMessage = messages[index];
+  const userMessage = messages[index - 1];
+  if (assistantMessage?.role !== "assistant" || userMessage?.role !== "user") {
+    return undefined;
+  }
+
+  return { index, userMessage, assistantMessage };
+}
+
+/**
+ * Return the retry action only if it was made on this user message and
+ * after its latest edit.
+ *
+ * @note An edit replaces every message after it, so a retry made before the
+ * edit no longer applies and must not show.
+ */
+export function getValidRetryAction({
+  actions,
+  userMessage,
+}: {
+  actions?: PrismaJson.ChatSessionActions | null;
+  userMessage?: ChatUIMessage;
+}) {
+  const action = actions?.retry;
+  const inputAt = userMessage?.metadata?.timestamp;
+  if (!action || !inputAt || action.lastMessageId !== userMessage.id) {
+    return undefined;
+  }
+
+  const isValid = moment(action.timestamp).diff(inputAt) >= 0;
+  return isValid ? action : undefined;
 }
 
 type ChatCounts = {
@@ -150,6 +208,11 @@ export function getChatIconStatus({
   return status;
 }
 
+/**
+ * @param chatId - The saved chat's id (`chat?.id`), not a generated one.
+ * - `string`: a saved chat; it matches a draft with the same `id`.
+ * - `undefined`: a new, unsaved chat; it matches a draft without `id`.
+ */
 export function isTargetDraft({
   draft,
   chatId,

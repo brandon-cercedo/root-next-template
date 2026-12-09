@@ -1,12 +1,14 @@
 import { type ChatStatus } from "ai";
-import { LucideArrowUp, LucideSquare } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import TextareaAutoHeight from "@/components/ui/forms/TextareaAutoHeight";
-import { ChatDraft } from "@/features/chat/hooks/use-chat-session";
+import { type ChatDraft } from "@/features/chat/hooks/use-chat-session";
 import { useRun } from "@/hooks/use-run";
 import { isChatWorking } from "@/lib/utils/db/chat";
 import { mergeClsx } from "@/lib/utils/styles";
+
+import ChatSendButton from "./buttons/ChatSendButton";
+import ChatStopButton from "./buttons/ChatStopButton";
 
 /**
  * @param textarea - The textarea element to check.
@@ -48,11 +50,11 @@ function shouldSendText({
 
 type ChatInputProps = {
   draft?: ChatDraft;
-  onDraft?: () => void;
   status: ChatStatus;
   disabled?: boolean;
   className?: string;
   containerClassName?: string;
+  onDraft?: () => void;
   onSend: (text: string) => void | Promise<void>;
   onStop: () => void;
 };
@@ -65,11 +67,11 @@ type ChatInputProps = {
  */
 export default function ChatInput({
   draft,
-  onDraft,
   status,
   disabled = false,
   className,
   containerClassName,
+  onDraft,
   onSend,
   onStop,
 }: ChatInputProps) {
@@ -178,24 +180,9 @@ export default function ChatInput({
       <div className="flex items-center gap-2">
         <div className="ms-auto flex items-center gap-2">
           {isWorking ? (
-            <button
-              type="button"
-              aria-label="Stop response"
-              disabled={disabled}
-              onClick={onStop}
-              className="inline-flex size-8 flex-none items-center justify-center rounded-lg border border-transparent bg-gray-900 text-white hover:bg-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 disabled:pointer-events-none disabled:opacity-50 dark:bg-white dark:text-neutral-800 dark:hover:bg-neutral-100 dark:focus-visible:outline-white"
-            >
-              <LucideSquare className="size-3.5 fill-current" />
-            </button>
+            <ChatStopButton disabled={disabled} onClick={onStop} />
           ) : (
-            <button
-              type="submit"
-              aria-label="Send message"
-              disabled={!shouldSend}
-              className="inline-flex size-8 flex-none items-center justify-center rounded-lg border border-transparent bg-gray-900 text-white hover:bg-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 disabled:pointer-events-none disabled:border-gray-200 disabled:bg-white disabled:text-gray-800 disabled:opacity-50 dark:bg-white dark:text-neutral-800 dark:hover:bg-neutral-100 dark:focus-visible:outline-white dark:disabled:border-neutral-700 dark:disabled:bg-neutral-800 dark:disabled:text-white"
-            >
-              <LucideArrowUp className="size-4" />
-            </button>
+            <ChatSendButton disabled={!shouldSend} />
           )}
         </div>
       </div>

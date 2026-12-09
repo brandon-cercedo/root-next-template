@@ -13,9 +13,10 @@ import {
 } from "@/features/chat/actions";
 import { useAgent } from "@/features/chat/hooks/use-agent";
 import {
-  ChatVariant,
   useChatSession,
+  type ChatVariant,
 } from "@/features/chat/hooks/use-chat-session";
+import { useMessageActions } from "@/features/chat/hooks/use-message-actions";
 import {
   composeUserMessage,
   getChatTitle,
@@ -33,6 +34,8 @@ import ChatMessages from "./ChatMessages";
 import { SuggestedPromptsDynamic } from "./SuggestedPrompts";
 
 type VariantStyles = {
+  content?: string;
+  greeting?: string;
   inputMotion: string;
   inputContainer?: string;
 };
@@ -42,6 +45,8 @@ const VARIANT_STYLES: Record<ChatVariant, VariantStyles> = {
     inputMotion: "bottom-4",
   },
   sidebar: {
+    content: "px-3",
+    greeting: "min-h-12 p-3 text-2xl",
     inputMotion: "bottom-0",
     inputContainer: "shadow-none focus-within:shadow-none",
   },
@@ -55,6 +60,14 @@ type ChatSectionProps = {
   onCreate?: (id: string) => void;
 };
 
+/**
+ * @constant chatId - The saved chat this section shows (`chat?.id`).
+ * - `undefined` when it is a new chat.
+ * - Use it for "which chat is open?" checks, such as matching a draft.
+ * @constant id - Always set.
+ * - A generated uuid for a new chat; or `chatId` if saved.
+ * - Use it to save and stream.
+ */
 export default function ChatSection({
   user,
   chat,
@@ -72,7 +85,6 @@ export default function ChatSection({
   const [isCreated, setIsCreated] = useState(() => Boolean(chatId));
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const isValidDraft = isTargetDraft({ draft, chatId, variant });
 
   useEffect(() => {
     if (!chatId) {
@@ -87,6 +99,7 @@ export default function ChatSection({
   const {
     messages,
     sendMessage,
+    setMessages,
     status,
     stop,
     error: agentError,
@@ -94,8 +107,18 @@ export default function ChatSection({
     id: id,
     initialMessages: chat?.messages,
   });
+  const actions = useMessageActions({
+    chatId: id,
+    messages,
+    variant,
+    setMessages,
+    sendMessage,
+  });
+
   const isNew = !isCreated;
-  const error = saveError ?? agentError?.message;
+  const isEditing = !!actions.editingId;
+  const isValidDraft = isTargetDraft({ draft, chatId, variant });
+  const error = saveError ?? actions.error ?? agentError?.message;
   const styles = VARIANT_STYLES[variant];
 
   const isClientDebug = Boolean(values?.["client-debug"]);
@@ -172,6 +195,7 @@ export default function ChatSection({
         className={mergeClsx(
           "relative flex w-full flex-1 flex-col gap-4",
           { "justify-center": isNew },
+          styles.content,
           className
         )}
       >
@@ -180,11 +204,20 @@ export default function ChatSection({
             "flex-1 pt-4 pb-10 sm:pb-20": !isNew,
           })}
         >
-          {isNew && <GreetingMessage user={user} />}
+          {isNew && (
+            <GreetingMessage user={user} className={styles.greeting} />
+          )}
 
-          <ChatCreatedAt chat={chat} />
+          <ChatCreatedAt chat={chat} variant={variant} />
 
-          <ChatMessages messages={messages} status={status} />
+          <ChatMessages
+            messages={messages}
+            status={status}
+            actions={actions}
+            chatActions={chat?.actions}
+            isArchived={isArchived}
+            variant={variant}
+          />
 
           {error && <Alert type="danger" variant="soft" message={error} />}
         </div>
@@ -205,10 +238,12 @@ export default function ChatSection({
           )}
         >
           <ChatInput
+            status={status}
             draft={isValidDraft ? draft : undefined}
             onDraft={() => setDraft(undefined)}
-            status={status}
-            disabled={isLoading || isArchived}
+            disabled={
+              isLoading || isArchived || actions.isLoading || isEditing
+            }
             containerClassName={styles.inputContainer}
             onSend={handleSend}
             onStop={stop}

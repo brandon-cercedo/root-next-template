@@ -13,6 +13,7 @@ import ChatIcon from "@/features/chat/components/ChatIcon";
 import ChatSection from "@/features/chat/components/ChatSection";
 import ChatStatsTooltip from "@/features/chat/components/ChatStatsTooltip";
 import { useChatSession } from "@/features/chat/hooks/use-chat-session";
+import { useChatSessions } from "@/features/chat/hooks/use-chat-sessions";
 import { useModal } from "@/hooks/use-modal";
 import { useOverlayEvents } from "@/hooks/use-overlay-events";
 import { useUser } from "@/hooks/use-user";
@@ -62,8 +63,9 @@ function Header({ chat }: { chat?: ChatSession }) {
 function Content() {
   const { user } = useUser();
   const { id, isMounted } = useModal();
-  const { key, getChat, setChatId, setIsOffcanvasOpen } = useChatSession();
-  const chat = getChat();
+  const { key, chatId, setChatId, setIsOffcanvasOpen } = useChatSession();
+  const { getChat } = useChatSessions();
+  const chat = getChat(chatId);
 
   useOverlayEvents({
     id,
@@ -78,7 +80,7 @@ function Content() {
       {chat && (
         <ChatArchivedBanner chat={chat} user={user} variant="sidebar" />
       )}
-      <div className="flex min-h-0 flex-1 flex-col space-y-0.5 px-3 py-2">
+      <div className="flex min-h-0 flex-1 flex-col space-y-0.5 py-2">
         <ChatSection
           key={key}
           user={user}

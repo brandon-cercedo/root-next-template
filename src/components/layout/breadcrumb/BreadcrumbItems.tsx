@@ -12,13 +12,16 @@ export interface BreadcrumbItemType {
   children?: React.ReactNode;
 }
 
-function BreadcrumbItem({
-  item,
-  isActive,
-}: {
+type BreadcrumbItemProps = {
   item: BreadcrumbItemType;
-  isActive: boolean;
-}) {
+  index: number;
+  total: number;
+};
+
+function BreadcrumbItem({ item, index, total }: BreadcrumbItemProps) {
+  const isActive = index === total - 1;
+  const isSingle = total === 1;
+
   return (
     <li
       className="inline-flex cursor-default items-center"
@@ -41,7 +44,7 @@ function BreadcrumbItem({
           {item.icon}
           <TruncatedText
             text={item.label}
-            chars={24}
+            chars={isSingle ? 48 : 24}
             placement="bottom-left"
           />
         </NullableLink>
@@ -68,7 +71,8 @@ export default function BreadcrumbItems({
         <BreadcrumbItem
           key={item.id}
           item={item}
-          isActive={index === items.length - 1}
+          index={index}
+          total={items.length}
         />
       ))}
     </ol>

@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent } from "react";
 
 import { useOverlay } from "@/hooks/use-overlay";
 
-type OverlayEventsProps = {
+type UseOverlayEventsParams = {
   id: string;
   isMounted: boolean;
   onOpen?: () => void;
@@ -22,7 +22,7 @@ export function useOverlayEvents({
   isMounted,
   onOpen,
   onClose,
-}: OverlayEventsProps) {
+}: UseOverlayEventsParams) {
   const { getInstance, isOpen: isOverlayOpen } = useOverlay();
   const handleOpen = useEffectEvent(() => onOpen?.());
   const handleClose = useEffectEvent(() => onClose?.());

@@ -87,15 +87,21 @@ content sits inside a rounded, bordered panel on top of it (Linear style).
 ### Borders and dividers
 
 - `border-gray-200 dark:border-neutral-700`
+- `border-blue-600 dark:border-blue-500`
 - `divide-gray-200 dark:divide-neutral-700`
+
+### Rings
+
+- `ring-blue-600/15 dark:ring-blue-500/20`
 
 ### Interactive states
 
-| Context            | Hover / focus                                 |
-| ------------------ | --------------------------------------------- |
-| On white surface   | `hover:bg-gray-100 dark:hover:bg-neutral-700` |
-| On sidebar surface | `hover:bg-gray-200 dark:hover:bg-neutral-800` |
-| Secondary button   | `hover:bg-gray-50 dark:hover:bg-neutral-800`  |
+| Context            | Hover / focus                                  |
+| ------------------ | ---------------------------------------------- |
+| On white surface   | `hover:bg-gray-100 dark:hover:bg-neutral-700`  |
+| On sidebar surface | `hover:bg-gray-200 dark:hover:bg-neutral-800`  |
+| Secondary button   | `hover:bg-gray-50 dark:hover:bg-neutral-800`   |
+| Link text          | `hover:text-blue-600 dark:hover:text-blue-500` |
 
 - Always pair `hover:` with the same `focus:` style and add
   `focus:outline-hidden`.

@@ -10,7 +10,7 @@ const KBD_WRAPPER_SIZES = {
 };
 
 const KBD_CHIP_SIZES = {
-  xs: "h-5 min-w-5 p-0.5 text-[11px]",
+  xs: "h-5 min-w-5 p-1 text-[11px]",
   sm: "h-6 min-w-6 p-1 text-xs",
   md: "h-7.5 min-w-7.5 p-1 text-sm",
   lg: "h-8 min-w-8 p-1 text-base",

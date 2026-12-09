@@ -21,10 +21,6 @@ vi.mock("@/hooks/use-overlay", () => ({
   }),
 }));
 
-vi.mock("@/hooks/use-user", () => ({
-  useUser: () => ({ user: { chatSessions: [chat] } }),
-}));
-
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
 }));
@@ -57,19 +53,6 @@ describe("useChatSession", () => {
 
     expect(result.current.chatId).toBeUndefined();
     expect(result.current.key).toEqual(expect.any(String));
-    expect(result.current.getChat()).toBeUndefined();
-  });
-
-  describe("getChat", () => {
-    it("should get the open chat from the user chat sessions", () => {
-      const { result } = renderChatSession();
-
-      act(() => {
-        result.current.openChat({ id: chat.id });
-      });
-
-      expect(result.current.getChat()).toBe(chat);
-    });
   });
 
   describe("setChatId", () => {

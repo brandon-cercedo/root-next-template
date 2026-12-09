@@ -8,3 +8,7 @@ export type ChatMessageMetadata = {
 };
 
 export type ChatUIMessage = UIMessage<ChatMessageMetadata>;
+
+export type ChatActionType = keyof PrismaJson.ChatSessionActions;
+
+export type ResendActionType = Exclude<ChatActionType, "fork">;
