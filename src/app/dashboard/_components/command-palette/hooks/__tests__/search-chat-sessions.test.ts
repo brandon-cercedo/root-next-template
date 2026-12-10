@@ -39,17 +39,16 @@ describe("searchChatSessions", () => {
   });
 
   describe("with falsy `searchText`", () => {
-    it("should return active chats from the last 7 days, newest first", () => {
+    it("should return all active chats however old, newest first", () => {
       const chats = [
         composeChat({ title: "Older", daysAgo: 3 }),
         composeChat({ title: "Newer", daysAgo: 1 }),
-        composeChat({ title: "Edge", daysAgo: 7 }),
-        composeChat({ title: "Stale", daysAgo: 8 }),
+        composeChat({ title: "Stale", daysAgo: 90 }),
       ];
 
       const result = searchChatSessions({ chats, searchText: "" });
 
-      expect(getTitles(result)).toEqual(["Newer", "Older", "Edge"]);
+      expect(getTitles(result)).toEqual(["Newer", "Older", "Stale"]);
     });
 
     it("should exclude archived chats", () => {

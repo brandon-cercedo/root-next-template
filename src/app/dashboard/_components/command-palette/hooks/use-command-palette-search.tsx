@@ -19,7 +19,6 @@ import { paths } from "@/lib/config/paths";
 import { ChatSession, Prisma } from "@/prisma/types/client";
 
 const MAX_CHATS = 7;
-const MAX_RECENT_CHATS_DAYS = 7;
 const CHATS_GROUP = "Chats";
 
 type ChatSessionOrderBy = {
@@ -67,11 +66,7 @@ export function searchChatSessions({
   const query = searchText.trim().toLowerCase();
 
   if (!query) {
-    const minDate = moment().subtract(MAX_RECENT_CHATS_DAYS, "days");
-    const matches = chats.filter(
-      (chat) =>
-        !chat.isArchived && moment(chat.lastMessageAt).isSameOrAfter(minDate)
-    );
+    const matches = chats.filter((chat) => !chat.isArchived);
     return sortChatSessions(matches, { lastMessageAt: "desc" });
   }
 
