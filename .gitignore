@@ -43,6 +43,7 @@ next-env.d.ts
 # project specific
 /.agents/skills/*
 !/.agents/skills/ticket-creation/
+!/.agents/skills/feature-docs/
 /.claude/
 /.cursor/
 /prisma/types/generated/
