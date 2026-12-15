@@ -1,8 +1,9 @@
 # Repo copies
 
-High-level overview to run several copies of this repo.
+Lets you run several copies of this repo at once, each signed in, in one
+browser.
 
-## Overview
+## What is it?
 
 Settings to keep running repo copies (e.g. `root1`, `root2`, etc) at the same
 time, each signed in, in one browser.
@@ -12,7 +13,8 @@ time, each signed in, in one browser.
   - `NEXT_PUBLIC_BASE_URL` and `NEXTAUTH_URL` follow `PORT`.
 - Two approaches to keep copies apart:
   - **Port in names (default):**
-    - Keeps auth cookies apart (see [Cookie names](authentication.md#cookie-names)).
+    - Keeps auth cookies apart (see
+      [Cookie names](authentication.md#cookie-names)).
     - Nothing to set; it works out of the box in dev.
   - **Subdomain:**
     - Keeps every cookie apart.
@@ -23,14 +25,14 @@ time, each signed in, in one browser.
       NEXT_PUBLIC_BASE_URL="http://${PORT}.localhost:${PORT}"
       ```
 
-## Design choices
+## Why this way?
 
 | Choice                 | Reason                                             |
 | ---------------------- | -------------------------------------------------- |
 | Port in cookie names   | Browsers scope cookies by host and ignore the port |
 | Subdomains as optional | Subdomains split every cookie, flags included      |
 
-## Flow
+## How it works?
 
 `pnpm dev` reads `PORT` from `.env.local` and starts Next on it. In
 development, `src/lib/auth/cookies.ts` builds the per-port auth cookie names,
@@ -58,7 +60,7 @@ Some relevant details:
 - **Proxy:** `withAuth` doesn't read `authOptions`, so `proxy.ts` passes the
   session cookie name itself.
 
-## Considerations
+## Guidelines
 
 - **Shared cookies:** with port in names, only auth cookies stay apart; other
   cookies, such as flag overrides (`vercel-flag-overrides`), are shared

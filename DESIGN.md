@@ -50,7 +50,7 @@ restyling UI so new screens look like the rest of the app.
 
 ## Theme
 
-- Light / dark / system via `ThemeProvider` (see [docs/theme.md](docs/theme.md)).
+- Light / dark / system via `ThemeProvider` (see [docs/features/theme.md](docs/features/theme.md)).
 - Dark mode uses the `.dark` class: `dark:` variants only, never
   `prefers-color-scheme` in CSS.
 - Light mode uses the `gray-*` scale; dark mode uses the `neutral-*` scale.

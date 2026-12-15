@@ -1,10 +1,12 @@
 # Preline UI
 
-High-level overview of Preline UI in this template.
+Provides the interactive UI components (dropdowns, modals, side panels) used
+across the app.
 
-## Overview
+## What is it?
 
-Client-side components with Preline UI, Tailwind CSS v4, and Next.js App Router:
+Client-side components with Preline UI, Tailwind CSS v4, and Next.js App
+Router:
 
 - `preline/non-auto` for interactive components (dropdowns, overlays, etc.).
 - Tailwind forms plugin and Preline variants for component styles.
@@ -14,7 +16,7 @@ Styles come from `globals.css`. Behavior is loaded once in the browser via the
 `usePreline` hook. It scans the DOM after import, again when the route changes,
 and when new plugin roots are added after first mount.
 
-## Design choices
+## Why this way?
 
 | Choice                         | Reason                                                             |
 | ------------------------------ | ------------------------------------------------------------------ |
@@ -27,7 +29,7 @@ and when new plugin roots are added after first mount.
 | Delayed `autoInit` (~100ms)    | Give the new route DOM time to paint before scanning               |
 | `resize` listener              | `preline/non-auto` drops the overlay `resize` handler in `auto.ts` |
 
-## Flow
+## How it works?
 
 The root layout mounts the `PrelineScriptDynamic` component, which calls the
 `usePreline` hook. It loads `preline/non-auto` once on the first pathname
@@ -58,7 +60,7 @@ Some relevant details:
 - **Resize:** `usePreline` restores only `--auto-close` and `--opened`,
   mirroring overlay `auto.ts`.
 
-## Considerations
+## Guidelines
 
 - **Initializing:**
   - First paint is covered by `autoInit` after the import in the pathname

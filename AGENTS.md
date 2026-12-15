@@ -162,6 +162,8 @@ if (isValid) {
 ```
 
 - Follow [DESIGN.md](DESIGN.md) when building or styling UI.
+- Check the feature's doc in [docs/features/](docs/features/) before
+  working on it; if it disagrees with the code, trust the code.
 
 ## Testing
 

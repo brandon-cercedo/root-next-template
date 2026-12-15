@@ -1,8 +1,9 @@
 # NextAuth authentication
 
-High-level overview of auth in this template.
+Lets existing users sign in with Google or email and password; nobody can sign
+up on their own.
 
-## Overview
+## What is it?
 
 Invite-only auth with **NextAuth v4**:
 
@@ -26,7 +27,7 @@ only works if that email already has a `User` row.
 | `next-auth.csrf-token`    | `next-auth.3001.csrf-token`    |
 | `next-auth.callback-url`  | `next-auth.3001.callback-url`  |
 
-## Design choices
+## Why this way?
 
 | Choice                           | Reason                                                         |
 | -------------------------------- | -------------------------------------------------------------- |
@@ -37,9 +38,10 @@ only works if that email already has a `User` row.
 | Development provider             | Production has no such provider; so nothing can call it        |
 | Port in cookie names             | Repo copies on different ports keep separate sessions          |
 
-## Flow
+## How it works?
 
-Sign-in goes through `/api/auth/[...nextauth]` (`src/lib/auth/index.ts`) and redirects to the dashboard if successful.
+Sign-in goes through `/api/auth/[...nextauth]` (`src/lib/auth/index.ts`) and
+redirects to the dashboard if successful.
 
 ```mermaid
 flowchart TD
@@ -61,7 +63,8 @@ flowchart TD
 
 Some relevant details:
 
-- **Dashboard routes:** are protected at the edge (`proxy.ts`) and again in the layout.
+- **Dashboard routes:** are protected at the edge (`proxy.ts`) and again in the
+  layout.
 - **Credentials:** validate against `User.password` using bcrypt.
 - **Development:** sign in as `SEED_USER_EMAIL`.
 - **Cookies:** `authOptions` and `proxy.ts` share the cookie names from
@@ -74,7 +77,7 @@ Some relevant details:
   - Bad credentials stay on the sign-in form.
   - Denied Google and NextAuth failures go to `/error?error=…`.
 
-## Considerations
+## Guidelines
 
 - **Extending:**
   - Add users via seed data (see `scripts/seed/data/user.ts`)

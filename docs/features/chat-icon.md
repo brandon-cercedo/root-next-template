@@ -1,8 +1,9 @@
 # Chat icon
 
-High-level overview of the chat status icon in this template.
+Shows each chat's state, such as working, unread or failed, as a colored icon
+wherever chats are listed.
 
-## Overview
+## What is it?
 
 `ChatIcon` component to show one colored Lucide icon per chat:
 
@@ -22,7 +23,7 @@ High-level overview of the chat status icon in this template.
 | `aborted`  | The user stopped the last reply     | `LucideMessageCircleOff`   | `text-yellow-500 dark:text-yellow-500` |
 | `archived` | `chat.isArchived` is true           | `LucideArchive`            | `text-gray-500 dark:text-neutral-400`  |
 
-## Design choices
+## Why this way?
 
 | Choice                            | Reason                                                  |
 | --------------------------------- | ------------------------------------------------------- |
@@ -30,7 +31,7 @@ High-level overview of the chat status icon in this template.
 | Session wins on `error`/`aborted` | A live chat goes back to `ready`, which would hide them |
 | Unread ids in `useChatSessions`   | All icons of a chat show the same read state            |
 
-## Flow
+## How it works?
 
 `ChatIcon` looks up the chat's live instance in `useChatInstances`. With
 no instance, the saved `ChatSession.status` picks the icon. Otherwise,
@@ -71,7 +72,7 @@ Some relevant details:
 - **Open chat:** `useChatSession` > `isOpen(id)` matches the chat page; or, the
   visible chat sidebar, tracked with `useOverlayEvents`.
 
-## Considerations
+## Guidelines
 
 - **Extending:**
   - **Adding a status:** add it to `ChatIconStatus`, return it from
