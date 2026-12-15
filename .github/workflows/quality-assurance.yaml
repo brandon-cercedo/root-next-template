@@ -3,9 +3,22 @@ name: Quality Assurance CI
 on:
   push:
     branches: [main]
+    paths-ignore: &static-files
+      - "**/*.md"
+      - "docs/**"
+      - ".agents/**"
+      - ".claude/**"
+      - ".cursor/**"
+      - ".vscode/**"
+      - "public/**"
+      - "LICENSE"
+      - ".env.example"
+      - ".graphifyignore"
+      - "skills-lock.json"
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: *static-files
 
 jobs:
   quality-checks:
