@@ -41,7 +41,8 @@ yarn-error.log*
 next-env.d.ts
 
 # project specific
-/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/ticket-creation/
 /.claude/
 /.cursor/
 /prisma/types/generated/
