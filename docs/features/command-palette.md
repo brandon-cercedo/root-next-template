@@ -1,11 +1,10 @@
 # Command palette
 
-High-level overview of the dashboard `⌘K` palette: it searches commands and
-chats.
+Lets users search commands and chats from anywhere in the dashboard with `⌘K`.
 For chords and the command registry, see
 [keyboard-shortcuts.md](keyboard-shortcuts.md).
 
-## Overview
+## What is it?
 
 A `cmdk` palette inside the existing Preline `Modal` overlay:
 
@@ -17,7 +16,7 @@ A `cmdk` palette inside the existing Preline `Modal` overlay:
 - The arrow keys wrap from the last row to the first and back.
 - `Tab` sends the search text to a new chat in the sidebar.
 
-## Design choices
+## Why this way?
 
 | Choice                   | Reason                                             |
 | ------------------------ | -------------------------------------------------- |
@@ -25,7 +24,7 @@ A `cmdk` palette inside the existing Preline `Modal` overlay:
 | Generic `CommandPalette` | Shared UI renders groups; the app owns the search  |
 | Client-side chat search  | Every chat is already in `useUser()`; no backend   |
 
-## Flow
+## How it works?
 
 `DashboardCommandPalette` holds the search text and passes
 `shouldFilter={false}`, so cmdk shows the groups exactly as the hook builds
@@ -56,10 +55,12 @@ Some relevant details:
       `lastMessageAt` (newest first).
     - The group shows 7 rows, plus a "Show N more" row when there are more.
   - **Keyboard commands:**
-    - Filtered using cmdk's `defaultFilter` on `label`, `keywords`, and `group`.
-    - `useChatSession().pageChat?.title` is set as `subHeading` for `Agent` group.
+    - Filtered using cmdk's `defaultFilter` on `label`, `keywords`, and
+      `group`.
+    - `useChatSession().pageChat?.title` is set as `subHeading` for `Agent`
+      group.
 
-## Considerations
+## Guidelines
 
 - **Extending:** new groups should be built in `useCommandPaletteSearch`;
   `CommandPalette` needs no change.

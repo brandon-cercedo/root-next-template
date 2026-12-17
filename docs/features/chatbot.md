@@ -1,8 +1,9 @@
 # Chatbot
 
-High-level overview of the dashboard Q&A chatbot in this template.
+Lets users ask coding and app questions in a streaming chat, on its own page or
+in a sidebar on any dashboard page.
 
-## Overview
+## What is it?
 
 Streaming chat on `/dashboard/chats` (and `/dashboard/chats/[id]`) for
 **JavaScript, TypeScript, Node.js, and Next.js**, plus **App/DB**
@@ -31,7 +32,7 @@ answers, **UI keyboard commands**, and an in-chat **pet** via tools:
 | `runKeyboardCommand` | Client | Schema only on server; `onToolCall` runs via keyboard |
 | `showPet`            | Client | Schema only on server; renders `<Pet />` in the reply |
 
-## Design choices
+## Why this way?
 
 | Choice                           | Reason                                                      |
 | -------------------------------- | ----------------------------------------------------------- |
@@ -47,7 +48,7 @@ answers, **UI keyboard commands**, and an in-chat **pet** via tools:
 | `ChatSessionProvider` `key`      | Remount the sidebar chat on switch; keep it on first create |
 | `ChatSession.actions` JSON       | Last fork, edit and retry in one nullable field             |
 
-## Flow
+## How it works?
 
 Chat mounts from:
 
@@ -127,9 +128,9 @@ Some relevant details:
   soft danger `Alert` shows the client error message. Tool failures use
   `addToolOutput({ state: "output-error", errorText })`. `ChatSession.status`
   is updated to `error` or `aborted` in `toUIMessageStream.onEnd`.
-- **`useAgent`:** creates `Chat` instance; sends the pre-composed user
-  message (metadata `timestamp`); skips dynamic tools; sends `keyboardCommandIds`
-  and `chatId`; runs `runKeyboardCommand` via `commandsByIdRef`; acknowledges
+- **`useAgent`:** creates `Chat` instance; sends the pre-composed user message
+  (metadata `timestamp`); skips dynamic tools; sends `keyboardCommandIds` and
+  `chatId`; runs `runKeyboardCommand` via `commandsByIdRef`; acknowledges
   `showPet` with `{ success: true }`.
 - **Streams across pages:** `ChatInstancesProvider` keeps each `Chat` by id; so
   moving between `/dashboard` pages doesn't stop a response; reopening the chat
@@ -159,15 +160,14 @@ Some relevant details:
 - **`server-debug`:** Logs chat input and `streamText` `onEnd` output in
   the API route.
 - **`user-message-markdown`:** When on, user bubbles render via
-  `MessageMarkdown`; when off, user text is plain
-  `whitespace-pre-wrap`.
+  `MessageMarkdown`; when off, user text is plain `whitespace-pre-wrap`.
 - **Env:** `OPENAI_API_KEY` in `envs.ts` / `.env.example`;
   required at runtime to chat (SDK reads it by default).
 - **`lastMessageAt`:** Timestamp of the last persisted message: user
   message on send, then reply in `onEnd`.
 - **Archive:**
-  - Archived chats (`isArchived` + `archivedAt`) are
-    read-only: the input is disabled and `POST /api/chat` returns `403`.
+  - Archived chats (`isArchived` + `archivedAt`) are read-only: the input
+    is disabled and `POST /api/chat` returns `403`.
   - Page shows `ChatArchivedBanner`.
   - Sidebar only shows the Archived dropdown.
   - Chat sidebar shows `ChatArchivedBanner variant="sidebar"`.
@@ -178,9 +178,10 @@ Some relevant details:
 ### Server tool (`getCurrentUser`)
 
 Runs on the server via `execute` inside one `streamText` loop — no
-client `onToolCall` or auto-POST. `inputSchema` only checks empty
-args (`{}`); `userId` is closed over from the session, not tool
-input.
+client `onToolCall` or auto-POST. `UserProfileInputSchema` only accepts
+empty args (`{}`); `userId` is closed over from the session, not tool
+input. `execute` calls `getCurrentUserProfile(userId)` (Prisma; dates as
+ISO strings).
 
 ```mermaid
 flowchart TD
@@ -225,6 +226,14 @@ flowchart TD
 No server `execute` — only `inputSchema`. The model call is streamed to
 the client; `useAgent` handles it in `onToolCall`, then `addToolOutput` +
 auto-POST continues the loop.
+
+- **Input:** `runKeyboardCommand` takes `{ commandId }` from the
+  request-scoped enum; `ShowPetInputSchema` checks `{ pet?, style?, size? }`.
+- **Output:** `{ success: true, commandId }` or `output-error` +
+  `errorText`; `showPet` sends `{ success: true }` (`MessagePets` renders
+  the pet from the part).
+- **Auto-continue:** `lastAssistantMessageIsCompleteWithToolCalls` makes
+  `sendAutomaticallyWhen` send a new POST.
 
 ```mermaid
 flowchart TD
@@ -331,7 +340,7 @@ Actions are shown under each message on hover:
   - From the first user message: no chat is created; a new chat opens with
     the draft.
 
-## Considerations
+## Guidelines
 
 - **Extending:**
   - Keep request shape in `ChatRequestSchema` and metadata on

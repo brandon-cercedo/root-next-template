@@ -1,10 +1,10 @@
 # Keyboard shortcuts
 
-High-level overview of dashboard keyboard shortcuts and the keyboard
-shortcuts help panel.
+Lets users run dashboard actions from the keyboard and look up every shortcut
+with `⌘/`.
 For the `⌘K` palette, see [command-palette.md](command-palette.md).
 
-## Overview
+## What is it?
 
 Dashboard-only shortcuts powered by `tinykeys`, plus a keyboard shortcuts
 help panel in a Preline `Offcanvas`:
@@ -12,13 +12,7 @@ help panel in a Preline `Offcanvas`:
 - Global chords bind on `window` via `KeyboardProvider`.
 - `⌘/` / `Ctrl+/` opens the keyboard shortcuts help panel.
 
-## Design choices
-
-| Choice              | Reason                                             |
-| ------------------- | -------------------------------------------------- |
-| `tinykeys` + `$mod` | Cross-platform ⌘ / Ctrl without custom key parsing |
-
-## Bindings
+### Bindings
 
 | Chord                  | Action                                   |
 | ---------------------- | ---------------------------------------- |
@@ -37,7 +31,13 @@ chords and `/` do not.
 Esc closes the palette and help panel via Preline (not `tinykeys`).
 Shortcut labels show Mac or Windows, not both, via `getIsMac`.
 
-## Flow
+## Why this way?
+
+| Choice              | Reason                                             |
+| ------------------- | -------------------------------------------------- |
+| `tinykeys` + `$mod` | Cross-platform ⌘ / Ctrl without custom key parsing |
+
+## How it works?
 
 `DashboardKeyboardProvider` (app layer) builds the dashboard actions and
 renders the generic `KeyboardProvider` (shared) with the resulting
@@ -71,7 +71,7 @@ Some relevant details:
 - **Help panel:** `KeyboardHelpOffcanvas` lists the commands that have a chord,
   by group, with a case-insensitive search on label, group, and keywords.
 
-## Considerations
+## Guidelines
 
 - **Scope:** Shortcuts are dashboard-only; marketing and auth pages are
   unchanged.
