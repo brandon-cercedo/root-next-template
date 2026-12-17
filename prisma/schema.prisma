@@ -71,26 +71,27 @@ model UserSetting {
 enum ChatSessionStatus {
   submitted
   streaming
-  ready      // ready to be shown to the user; to continue the conversation; or, to start a empty conversation.
+  ready // ready to be shown to the user; to continue the conversation; or, to start a empty conversation.
   error
   aborted
 }
 
 model ChatSession {
-  id            String            @id @default(uuid(7))
-  title         String
-  status        ChatSessionStatus @default(ready)
-  error         String?
+  id              String            @id @default(uuid(7))
+  title           String
+  status          ChatSessionStatus @default(ready)
+  error           String?
   /// [ChatUIMessageType[]]
-  messages      Json              @default("[]")
+  messages        Json              @default("[]")
   /// [ChatSessionActions]
-  actions       Json?
-  isFavourite   Boolean           @default(false)
-  isArchived    Boolean           @default(false)
-  lastMessageAt DateTime          @default(now())
-  archivedAt    DateTime?
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
+  actions         Json?
+  isFavourite     Boolean           @default(false)
+  isArchived      Boolean           @default(false)
+  lastMessageAt   DateTime          @default(now())
+  archivedAt      DateTime?
+  statusUpdatedAt DateTime          @default(now())
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 
   // Relationships
   userId String
