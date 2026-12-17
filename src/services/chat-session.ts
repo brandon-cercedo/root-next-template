@@ -39,7 +39,10 @@ export async function updateChatSession({
 }) {
   return prisma.chatSession.update({
     where: { id, userId },
-    data,
+    data: {
+      ...data,
+      ...(data.status !== undefined && { statusUpdatedAt: new Date() }),
+    },
   });
 }
 
