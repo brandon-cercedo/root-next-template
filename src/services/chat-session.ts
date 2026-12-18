@@ -41,7 +41,7 @@ export async function updateChatSession({
     where: { id, userId },
     data: {
       ...data,
-      ...(data.status !== undefined && { statusUpdatedAt: new Date() }),
+      ...(data.status != null && { statusUpdatedAt: new Date() }),
     },
   });
 }

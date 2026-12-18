@@ -129,7 +129,7 @@ describe("updateChatSession", () => {
     vi.useRealTimers();
   });
 
-  it("should stamp statusUpdatedAt when status changes", async () => {
+  it("should update by id for the owning user", async () => {
     const { updateChatSession } = await import("@/services/chat-session");
     const session = {
       ...fakeChatSessionComplete(),
@@ -147,6 +147,26 @@ describe("updateChatSession", () => {
     expect(mockUpdate).toHaveBeenCalledWith({
       where: { id: session.id, userId: session.userId },
       data: { status: "ready", statusUpdatedAt: now },
+    });
+  });
+
+  it("should stamp statusUpdatedAt when status changes", async () => {
+    const { updateChatSession } = await import("@/services/chat-session");
+    const session = {
+      ...fakeChatSessionComplete(),
+      status: "streaming" as const,
+    };
+    mockUpdate.mockResolvedValue(session);
+
+    await updateChatSession({
+      id: session.id,
+      userId: session.userId,
+      data: { status: "streaming" },
+    });
+
+    expect(mockUpdate).toHaveBeenCalledWith({
+      where: { id: session.id, userId: session.userId },
+      data: { status: "streaming", statusUpdatedAt: now },
     });
   });
 
