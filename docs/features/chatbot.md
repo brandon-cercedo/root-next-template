@@ -166,7 +166,8 @@ Some relevant details:
 - **`lastMessageAt`:** Timestamp of the last persisted message: user
   message on send, then reply in `onEnd`.
 - **`statusUpdatedAt`:** Timestamp of the last `status` write; defaults to
-  the creation time.
+  the creation time. `updateChatSession` stamps it whenever `data.status`
+  is set, so every status write must go through that service.
 - **Archive:**
   - Archived chats (`isArchived` + `archivedAt`) are read-only: the input
     is disabled and `POST /api/chat` returns `403`.

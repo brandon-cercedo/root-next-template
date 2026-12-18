@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import prisma from "@/lib/prisma-client";
 import {
@@ -117,8 +117,16 @@ describe("listChatSessions", () => {
 });
 
 describe("updateChatSession", () => {
+  const now = new Date("2026-12-17T12:00:00.000Z");
+
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("should update by id for the owning user", async () => {
@@ -138,7 +146,44 @@ describe("updateChatSession", () => {
     expect(result).toEqual(session);
     expect(mockUpdate).toHaveBeenCalledWith({
       where: { id: session.id, userId: session.userId },
-      data: { status: "ready" },
+      data: { status: "ready", statusUpdatedAt: now },
+    });
+  });
+
+  it("should stamp statusUpdatedAt when status changes", async () => {
+    const { updateChatSession } = await import("@/services/chat-session");
+    const session = {
+      ...fakeChatSessionComplete(),
+      status: "streaming" as const,
+    };
+    mockUpdate.mockResolvedValue(session);
+
+    await updateChatSession({
+      id: session.id,
+      userId: session.userId,
+      data: { status: "streaming" },
+    });
+
+    expect(mockUpdate).toHaveBeenCalledWith({
+      where: { id: session.id, userId: session.userId },
+      data: { status: "streaming", statusUpdatedAt: now },
+    });
+  });
+
+  it("should leave statusUpdatedAt alone without status", async () => {
+    const { updateChatSession } = await import("@/services/chat-session");
+    const session = fakeChatSessionComplete();
+    mockUpdate.mockResolvedValue(session);
+
+    await updateChatSession({
+      id: session.id,
+      userId: session.userId,
+      data: { isFavourite: true },
+    });
+
+    expect(mockUpdate).toHaveBeenCalledWith({
+      where: { id: session.id, userId: session.userId },
+      data: { isFavourite: true },
     });
   });
 });
