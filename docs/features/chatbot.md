@@ -165,6 +165,8 @@ Some relevant details:
   required at runtime to chat (SDK reads it by default).
 - **`lastMessageAt`:** Timestamp of the last persisted message: user
   message on send, then reply in `onEnd`.
+- **`statusUpdatedAt`:** Timestamp of the last `status` write; defaults to
+  the creation time.
 - **Archive:**
   - Archived chats (`isArchived` + `archivedAt`) are read-only: the input
     is disabled and `POST /api/chat` returns `403`.
