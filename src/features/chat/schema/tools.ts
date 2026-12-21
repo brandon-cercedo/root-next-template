@@ -21,7 +21,7 @@ export function createKeyboardCommandInputSchema(commandIds: CommandId[]) {
 }
 
 export const ShowPetInputSchema = z.object({
-  pet: z.enum(PET_KINDS).optional(),
+  kind: z.enum(PET_KINDS).optional(),
   style: z.enum(PET_STYLES).optional(),
   size: z.number().int().min(PET_SIZE_MIN).max(PET_SIZE_MAX).optional(),
 });

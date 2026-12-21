@@ -127,6 +127,7 @@ export const SEED_CHAT_SESSIONS: { sessions: SeedChatSession[] } = {
               },
               output: {
                 success: true,
+                pet: { kind: "fox", style: "default", size: 64 },
               },
               callProviderMetadata: {
                 openai: {

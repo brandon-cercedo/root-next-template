@@ -30,7 +30,7 @@ answers, **UI keyboard commands**, and an in-chat **pet** via tools:
 | -------------------- | ------ | ----------------------------------------------------- |
 | `getCurrentUser`     | Server | Prisma profile for closed-over session `userId`       |
 | `runKeyboardCommand` | Client | Schema only on server; `onToolCall` runs via keyboard |
-| `showPet`            | Client | Schema only on server; renders `<Pet />` in the reply |
+| `showPet`            | Client | Schema only on server; renders `<Pet />` above reply  |
 
 ## Why this way?
 
@@ -114,7 +114,7 @@ flowchart TD
   UI --> UseChat
   UseChat -->|onToolCall| KbRun["commandsByIdRef.run"]
   KbRun -->|addToolOutput| UseChat
-  UseChat -->|onToolCall| PetAck["showPet success"]
+  UseChat -->|onToolCall| PetAck["showPet props"]
   PetAck -->|addToolOutput| UseChat
   UseChat -->|sendAutomaticallyWhen| Transport
   UseChat --> Messages["ChatMessages + ChatInput"]
@@ -130,8 +130,8 @@ Some relevant details:
   is updated to `error` or `aborted` in `toUIMessageStream.onEnd`.
 - **`useAgent`:** creates `Chat` instance; sends the pre-composed user message
   (metadata `timestamp`); skips dynamic tools; sends `keyboardCommandIds` and
-  `chatId`; runs `runKeyboardCommand` via `commandsByIdRef`; acknowledges
-  `showPet` with `{ success: true }`.
+  `chatId`; runs `runKeyboardCommand` via `commandsByIdRef`; answers
+  `showPet` with `{ success: true, pet: { kind, style, size } }`.
 - **Streams across pages:** `ChatInstancesProvider` keeps each `Chat` by id; so
   moving between `/dashboard` pages doesn't stop a response; reopening the chat
   reuses the live instance.
@@ -231,10 +231,11 @@ the client; `useAgent` handles it in `onToolCall`, then `addToolOutput` +
 auto-POST continues the loop.
 
 - **Input:** `runKeyboardCommand` takes `{ commandId }` from the
-  request-scoped enum; `ShowPetInputSchema` checks `{ pet?, style?, size? }`.
+  request-scoped enum; `ShowPetInputSchema` checks
+  `{ kind?, style?, size? }`.
 - **Output:** `{ success: true, commandId }` or `output-error` +
-  `errorText`; `showPet` sends `{ success: true }` (`MessagePets` renders
-  the pet from the part).
+  `errorText`; `showPet` sends `{ success: true, pet: { kind, style, size } }`
+  with the defaults filled in (`MessagePets` renders the pet from the part).
 - **Auto-continue:** `lastAssistantMessageIsCompleteWithToolCalls` makes
   `sendAutomaticallyWhen` send a new POST.
 
@@ -275,7 +276,7 @@ flowchart TD
 4. **createChatTools registers schema only** (Server) —
    `runKeyboardCommand` and `showPet` have `inputSchema`, no `execute`
 5. **Model produces tool call** (Model) — Args: `{ commandId }` from
-   the request-scoped enum, or `{ pet?, style?, size? }`
+   the request-scoped enum, or `{ kind?, style?, size? }`
 6. **Validate tool-call input** (Server) — dynamic `inputSchema` checks
    `commandId`; `ShowPetInputSchema` checks the pet options
 7. **Stream tool call to client (no execute)** (Server) —
@@ -283,10 +284,12 @@ flowchart TD
 8. **useAgent onToolCall** (Client) — Skip dynamic tools; dispatch by
    `toolName`
 9. **Handle the tool call** (Client) — `runKeyboardCommand` runs
-   `commandsById.get(commandId).run()` via `useKeyboard`; `showPet` has
-   nothing to run, since `MessagePets` renders the pet from the part.
+   `commandsById.get(commandId).run()` via `useKeyboard`; `showPet` only
+   fills in the pet defaults, since `MessagePets` renders the pet from the
+   part.
 10. **addToolOutput** (Client) — `{ success: true, commandId }` or
-    `output-error` + `errorText`; `showPet` sends `{ success: true }`
+    `output-error` + `errorText`; `showPet` sends
+    `{ success: true, pet: { kind, style, size } }`
 11. **sendAutomaticallyWhen fires** (Client) —
     `lastAssistantMessageIsCompleteWithToolCalls` → new POST
 12. **Model continues with tool result** (Model) — May answer in
@@ -350,7 +353,7 @@ Actions are shown under each message on hover:
     `ChatUIMessage`.
   - Add more tools under `schema/tools.ts` + `createChatTools`.
   - Add a pet by adding its sprites for every style in
-    `public/mascots/<pet>-<style>-{directions,reactions}.webp`, then
+    `public/mascots/<kind>-<style>-{directions,reactions}.webp`, then
     its name to `PET_KINDS` in `src/components/pet/config.ts`. The schema
     and tool description pick it up.
   - Debug fixtures live under `scripts/seed/data/` (for example
