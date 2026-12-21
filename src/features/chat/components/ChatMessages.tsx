@@ -4,7 +4,6 @@ import { type ChatStatus } from "ai";
 import clsx from "clsx";
 import { Fragment } from "react/jsx-runtime";
 
-import { type PetKind } from "@/components/pet/config";
 import Pet from "@/components/pet/Pet";
 import ClampedContainer from "@/components/ui/ClampedContainer";
 import {
@@ -52,11 +51,7 @@ function MessagePets({ message, isDebug }: MessagePetsProps) {
   const parts = getMessagePetParts(message);
 
   const pets: (ShowPetInput & { id: string })[] = parts.flatMap((part) => {
-    // Chats before RNT-108 have `pet` as the kind until the backfill (RNT-124).
-    const { pet, ...input } = (part.input ?? {}) as ShowPetInput & {
-      pet?: PetKind;
-    };
-    const parsed = ShowPetInputSchema.safeParse({ kind: pet, ...input });
+    const parsed = ShowPetInputSchema.safeParse(part.input);
     if (parsed.success) {
       return [{ id: part.toolCallId, ...parsed.data }];
     }
