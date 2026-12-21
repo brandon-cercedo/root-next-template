@@ -166,8 +166,10 @@ if (isValid) {
   working on it; if it disagrees with the code, trust the code.
 - When creating a script in `scripts/`, start from the `tsScript`
   template in [.vscode/snippets.code-snippets](.vscode/snippets.code-snippets).
-  - `scripts/migrations/`: reusable scripts that can run more than once.
-  - `scripts/backfills/`: one-time scripts that fix existing data.
+  - `scripts/migrations/`: reusable scripts that can run more than once. Use a
+    readable name (e.g. `update-user.ts`).
+  - `scripts/backfills/`: one-time scripts that fix existing data. Use the
+    ticket ID as the name (e.g. `rnt-108.ts`).
 
 ## Testing
 
