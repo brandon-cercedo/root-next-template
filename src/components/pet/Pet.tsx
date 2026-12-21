@@ -2,10 +2,16 @@
 
 import { Mascot } from "page-mascot";
 
-import { DEFAULT_PET_KIND, type PetKind, type PetStyle } from "./config";
+import {
+  DEFAULT_PET_KIND,
+  DEFAULT_PET_SIZE,
+  DEFAULT_PET_STYLE,
+  type PetKind,
+  type PetStyle,
+} from "./config";
 
 type PetProps = {
-  pet?: PetKind;
+  kind?: PetKind;
   size?: number;
   style?: PetStyle;
   className?: string;
@@ -17,16 +23,16 @@ type PetProps = {
  * @see {@link https://koboyo.com/page-mascot | page-mascot} for characters, styles and customization.
  */
 export default function Pet({
-  pet = DEFAULT_PET_KIND,
-  size = 64,
-  style = "default",
+  kind = DEFAULT_PET_KIND,
+  size = DEFAULT_PET_SIZE,
+  style = DEFAULT_PET_STYLE,
   className,
 }: PetProps) {
   return (
     <Mascot
-      directions={`/mascots/${pet}-${style}-directions.webp`}
-      reactions={`/mascots/${pet}-${style}-reactions.webp`}
-      label={pet}
+      directions={`/mascots/${kind}-${style}-directions.webp`}
+      reactions={`/mascots/${kind}-${style}-reactions.webp`}
+      label={kind}
       size={size}
       className={className}
     />

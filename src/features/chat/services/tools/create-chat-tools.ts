@@ -8,6 +8,8 @@ import {
 } from "@/components/keyboard/config";
 import {
   DEFAULT_PET_KIND,
+  DEFAULT_PET_SIZE,
+  DEFAULT_PET_STYLE,
   PET_KINDS,
   PET_SIZE_MAX,
   PET_SIZE_MIN,
@@ -82,25 +84,17 @@ Rules:
 
 function createShowPetTool() {
   return tool({
-    description: `Show the app's pet inside your reply.
+    description: `Show the app's pet above your reply.
 
 Rules:
 - Client-rendered; no server side effects.
-- Call it when:
-  - The user asks to see the pet, the mascot, or a specific pet or style:
-    - Example: "show me the pet", "show me a pixel ${DEFAULT_PET_KIND}".
-  - Greetings:
-    - Example: "hello", "hi", "hey" or similar.
-- The default pet is a ${DEFAULT_PET_KIND}. Customize the pet ONLY when the user asks for it.
+- Customize the pet ONLY when the user asks for it.
 - When the user asks about customization, share the options below.
-- After calling it, reply briefly and:
-  - NEVER describe the tool call itself.
-  - NEVER use emoticons or emojis in your reply.
 
 Customization options:
-- pet: ${PET_KINDS.join(", ")}
-- style: ${PET_STYLES.join(", ")}
-- size: ${PET_SIZE_MIN} to ${PET_SIZE_MAX} px (default 64)`,
+- kind: ${PET_KINDS.join(", ")} (default ${DEFAULT_PET_KIND})
+- style: ${PET_STYLES.join(", ")} (default ${DEFAULT_PET_STYLE})
+- size: ${PET_SIZE_MIN} to ${PET_SIZE_MAX} px (default ${DEFAULT_PET_SIZE})`,
     inputSchema: ShowPetInputSchema,
   });
 }

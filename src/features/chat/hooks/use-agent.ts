@@ -8,11 +8,16 @@ import {
 } from "ai";
 import { useRouter } from "next/navigation";
 
+import {
+  DEFAULT_PET_KIND,
+  DEFAULT_PET_SIZE,
+  DEFAULT_PET_STYLE,
+} from "@/components/pet/config";
 import { useChatInstances } from "@/hooks/use-chat-instances";
 import { useKeyboard } from "@/hooks/use-keyboard";
 import { paths } from "@/lib/config/paths";
 
-import { KeyboardCommandInput } from "../schema/tools";
+import { KeyboardCommandInput, ShowPetInput } from "../schema/tools";
 
 import type { ChatUIMessage } from "@/types/chat";
 
@@ -73,10 +78,20 @@ export function useAgent({ id, initialMessages }: UseAgentParams) {
   };
 
   const showPet = (toolCall: AgentToolCall, chat: AgentChat) => {
+    const input = toolCall.input as ShowPetInput;
+    const output = {
+      success: true,
+      pet: {
+        kind: input.kind ?? DEFAULT_PET_KIND,
+        style: input.style ?? DEFAULT_PET_STYLE,
+        size: input.size ?? DEFAULT_PET_SIZE,
+      },
+    };
+
     chat.addToolOutput({
       tool: toolCall.toolName,
       toolCallId: toolCall.toolCallId,
-      output: { success: true },
+      output,
     });
   };
 

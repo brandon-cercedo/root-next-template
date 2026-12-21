@@ -164,6 +164,10 @@ if (isValid) {
 - Follow [DESIGN.md](DESIGN.md) when building or styling UI.
 - Check the feature's doc in [docs/features/](docs/features/) before
   working on it; if it disagrees with the code, trust the code.
+- When creating a script in `scripts/`, start from the `tsScript`
+  template in [.vscode/snippets.code-snippets](.vscode/snippets.code-snippets).
+  - `scripts/migrations/`: reusable scripts that can run more than once.
+  - `scripts/backfills/`: one-time scripts that fix existing data.
 
 ## Testing
 

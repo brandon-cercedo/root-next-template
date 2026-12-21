@@ -175,11 +175,9 @@ describe("createChatTools", () => {
 
     expect(tools.showPet).toBeDefined();
     expect(tools.showPet.execute).toBeUndefined();
-    expect(tools.showPet.description).toMatch(/greetings/i);
-    expect(tools.showPet.description).toContain("The default pet is a fox.");
   });
 
-  it("should list the showPet customization options", async () => {
+  it("should list the showPet customization rules and options", async () => {
     const { createChatTools } =
       await import("@/features/chat/services/tools/create-chat-tools");
     const tools = createChatTools({
@@ -188,8 +186,16 @@ describe("createChatTools", () => {
     });
 
     const description = tools.showPet.description ?? "";
-    expect(description).toContain("- pet: fox, owl");
-    expect(description).toContain("- style: default, riso, paper, pixel");
-    expect(description).toContain("- size: 32 to 160 px");
+    expect(description).toContain(
+      "Customize the pet ONLY when the user asks for it."
+    );
+    expect(description).toContain(
+      "When the user asks about customization, share the options below."
+    );
+    expect(description).toContain("- kind: fox, owl (default fox)");
+    expect(description).toContain(
+      "- style: default, riso, paper, pixel (default default)"
+    );
+    expect(description).toContain("- size: 32 to 160 px (default 64)");
   });
 });
