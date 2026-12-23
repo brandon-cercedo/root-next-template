@@ -8,7 +8,7 @@ export function LoadingChat() {
     >
       <LucideBot
         className="size-10 flex-none text-gray-800 dark:text-neutral-200"
-        strokeWidth={1.5}
+        strokeWidth={1}
       />
       <div className="relative">
         <span className="text-sm text-gray-500 dark:text-neutral-500">

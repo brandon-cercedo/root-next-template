@@ -314,6 +314,9 @@ Actions are shown under each message on hover:
 - **Notes:** `MessageActionAt` shows "Edited here" under the last edited user
   message and "Retried here" under the last retried reply, above the actions
   row.
+- **Aborted message:** `ChatIconMessage` shows "You stopped this reply" under
+  the thread when `getChatIconStatus` returns `aborted`, the same rule as the
+  yellow chat icon. It shows once `router.refresh` brings the saved status.
 - **Edit:**
   - Opens the inline `MessageEditor` in place of the user bubble.
   - Enter or the send button saves; Esc or a click outside cancels.

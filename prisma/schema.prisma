@@ -73,7 +73,7 @@ enum ChatSessionStatus {
   streaming
   ready      // ready to be shown to the user; to continue the conversation; or, to start a empty conversation.
   error
-  aborted
+  aborted    // the user pressed Stop, closed or reloaded the tab, or lost the connection.
 }
 
 model ChatSession {

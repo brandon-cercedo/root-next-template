@@ -29,6 +29,7 @@ import { mergeClsx } from "@/lib/utils/styles";
 import { ChatSession, User } from "@/prisma/types/generated/browser";
 
 import ChatCreatedAt from "./ChatCreatedAt";
+import ChatIconMessage from "./ChatIconMessage";
 import ChatInput from "./ChatInput";
 import ChatMessages from "./ChatMessages";
 import { SuggestedPromptsDynamic } from "./SuggestedPrompts";
@@ -218,6 +219,8 @@ export default function ChatSection({
             isArchived={isArchived}
             variant={variant}
           />
+
+          <ChatIconMessage chat={chat} liveStatus={status} />
 
           {error && <Alert type="danger" variant="soft" message={error} />}
         </div>
