@@ -22,7 +22,8 @@
       "sourceType": "github"
     },
     "code-review-and-quality": {
-      "computedHash": "e03fe4f99d65c959547e3e5d65229fe56a8cdf19144b747d78ebebcfffb76346",
+      "commit": "702dac3bb2282d8c88c003acb15070e21331cd08",
+      "computedHash": "ccb3124b9ab127198bc486f9eee698633dd5edd3e0e02237f64c69e1766c173b",
       "skillPath": "skills/code-review-and-quality/SKILL.md",
       "source": "addyosmani/agent-skills",
       "sourceType": "github"
@@ -35,7 +36,8 @@
       "sourceType": "github"
     },
     "debugging-and-error-recovery": {
-      "computedHash": "f7390b705fa186b54fceae6faa77be7cb0ba1cf24c1dc4508c7c84ec149615f5",
+      "commit": "702dac3bb2282d8c88c003acb15070e21331cd08",
+      "computedHash": "d01444d8e77e23ad4b9a390d77f24c039f5441e1f3d18baedbda8fce54994269",
       "skillPath": "skills/debugging-and-error-recovery/SKILL.md",
       "source": "addyosmani/agent-skills",
       "sourceType": "github"
@@ -48,8 +50,8 @@
       "sourceType": "github"
     },
     "impeccable": {
-      "commit": "0cfbf874f0b2dace24d39874536feb261ae933d5",
-      "computedHash": "b8aa2b17eacffd2d44122e1fe104c456d1998e3a8272a8ad33329980e9b2113a",
+      "commit": "3c761b60f7ef4c27c8254692b7138b63ff9a90df",
+      "computedHash": "f34f224228e2b70c9d32ea14a2ccf90363811e55936fe1f43e7b6d81b966023e",
       "skillPath": ".agents/skills/impeccable/SKILL.md",
       "source": "pbakaus/impeccable",
       "sourceType": "github"
@@ -69,13 +71,15 @@
       "sourceType": "github"
     },
     "performance-optimization": {
-      "computedHash": "cfa0c39804554198a33e3beb2b0f920a1b468bb2e066822e1d08f4abeda3db33",
+      "commit": "702dac3bb2282d8c88c003acb15070e21331cd08",
+      "computedHash": "64374f391b405b10ade944ee223c1145942f1dd3ef088d5502da5c7d0d6a0a97",
       "skillPath": "skills/performance-optimization/SKILL.md",
       "source": "addyosmani/agent-skills",
       "sourceType": "github"
     },
     "security-and-hardening": {
-      "computedHash": "4970681073e6138c4cec8eca31546187f47723a61a7f1204710ae86d9f704517",
+      "commit": "702dac3bb2282d8c88c003acb15070e21331cd08",
+      "computedHash": "c63bd277409dea8d7fc37112a5f0b7dd8883441966a95c1a1888ab10fc1c46b7",
       "skillPath": "skills/security-and-hardening/SKILL.md",
       "source": "addyosmani/agent-skills",
       "sourceType": "github"
