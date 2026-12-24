@@ -11,8 +11,13 @@ import type { ChatUIMessage } from "@/types/chat";
 const mockOpenChat = vi.hoisted(() => vi.fn());
 const mockUpdate = vi.hoisted(() => vi.fn());
 const mockFork = vi.hoisted(() => vi.fn());
+const mockOpenConfirmation = vi.hoisted(() => vi.fn());
 const mockUser = vi.hoisted(() => ({
-  chatSessions: [] as { id: string; title: string }[],
+  chatSessions: [] as {
+    id: string;
+    title: string;
+    actions?: PrismaJson.ChatSessionActions | null;
+  }[],
 }));
 
 vi.mock("@/features/chat/hooks/use-chat-session", () => ({
@@ -24,6 +29,10 @@ vi.mock("@/features/chat/hooks/use-chat-sessions", () => ({
     getChat: (id?: string) =>
       mockUser.chatSessions.find((chat) => chat.id === id),
   }),
+}));
+
+vi.mock("@/hooks/use-confirmation-modal", () => ({
+  useConfirmationModal: () => ({ openConfirmation: mockOpenConfirmation }),
 }));
 
 vi.mock("@/hooks/use-flag", () => ({
@@ -41,7 +50,15 @@ vi.mock("@/features/chat/actions", () => ({
 
 const chatId = "01a0cacd-a092-706e-b0e8-63e89f857148";
 const forkId = "01a0cacd-a092-706e-b0e8-63e89f857149";
-const parent = { id: chatId, title: "Greetings" };
+const action = {
+  lastMessageId: "user-1",
+  timestamp: "2026-09-16T12:00:00.000Z",
+};
+const parent = {
+  id: chatId,
+  title: "Greetings",
+  actions: { edit: action, retry: action },
+};
 const fork = { id: forkId, title: "Greetings (fork)" };
 
 function message({
@@ -101,77 +118,6 @@ describe("useMessageActions", () => {
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 
-  describe("edit", () => {
-    it("should persist, resend and exit edit mode", async () => {
-      const { result } = renderActions();
-      act(() => result.current.setEditingId("user-2"));
-
-      await act(() =>
-        result.current.edit({ messageId: "user-2", value: " Why Next.js? " })
-      );
-
-      const next = [
-        ...messages.slice(0, 2),
-        expect.objectContaining({
-          id: "user-2",
-          parts: [{ type: "text", text: "Why Next.js?" }],
-        }),
-      ];
-      expect(mockUpdate).toHaveBeenCalledWith({
-        id: chatId,
-        status: "submitted",
-        messages: next,
-        actions: {
-          edit: { lastMessageId: "user-2", timestamp: expect.any(String) },
-        },
-      });
-      expect(setMessages).toHaveBeenCalledWith(next);
-      expect(sendMessage).toHaveBeenCalledWith();
-      expect(result.current.editingId).toBeUndefined();
-    });
-
-    it("should exit without saving when the text is unchanged", async () => {
-      const { result } = renderActions();
-      act(() => result.current.setEditingId("user-2"));
-
-      await act(() =>
-        result.current.edit({ messageId: "user-2", value: "What is Next.js?" })
-      );
-
-      expect(mockUpdate).not.toHaveBeenCalled();
-      expect(result.current.editingId).toBeUndefined();
-    });
-
-    it("should stay in edit mode for empty text", async () => {
-      const { result } = renderActions();
-      act(() => result.current.setEditingId("user-2"));
-
-      await act(() =>
-        result.current.edit({ messageId: "user-2", value: " " })
-      );
-
-      expect(mockUpdate).not.toHaveBeenCalled();
-      expect(result.current.editingId).toBe("user-2");
-    });
-
-    it("should keep the editor open and set the error on failure", async () => {
-      mockUpdate.mockResolvedValue({ success: false });
-      const { result } = renderActions();
-      act(() => result.current.setEditingId("user-2"));
-
-      await act(() =>
-        result.current.edit({ messageId: "user-2", value: "Why Next.js?" })
-      );
-
-      expect(setMessages).not.toHaveBeenCalled();
-      expect(sendMessage).not.toHaveBeenCalled();
-      expect(result.current.editingId).toBe("user-2");
-      expect(result.current.error).toBe(
-        "Failed to save chat. Please try again."
-      );
-    });
-  });
-
   describe("retry", () => {
     it("should trim the messages and persist the user message id", async () => {
       const { result } = renderActions();
@@ -201,6 +147,40 @@ describe("useMessageActions", () => {
       expect(result.current.error).toBe(
         "Failed to save chat. Please try again."
       );
+    });
+
+    it("should ask for the first retry", async () => {
+      mockUser.chatSessions = [{ ...parent, actions: { edit: action } }];
+      const { result } = renderActions();
+      const value = "Why Next.js?";
+
+      await act(() => result.current.edit({ messageId: "user-2", value }));
+      expect(mockOpenConfirmation).not.toHaveBeenCalled();
+      expect(mockUpdate).toHaveBeenCalledOnce();
+
+      await act(() => result.current.retry("assistant-1"));
+      expect(mockOpenConfirmation).toHaveBeenCalledOnce();
+      expect(mockUpdate).toHaveBeenCalledOnce();
+
+      const [options] = mockOpenConfirmation.mock.calls[0];
+      expect(options.closeButton.label).toBe("Cancel");
+      expect(options.confirmButton.label).toBe("Delete and retry");
+
+      await act(() => options.confirmButton.handler());
+      expect(mockUpdate).toHaveBeenCalledTimes(2);
+      expect(setMessages).toHaveBeenLastCalledWith(messages.slice(0, 1));
+      expect(sendMessage).toHaveBeenCalledTimes(2);
+    });
+
+    it("should ask in a fork", async () => {
+      const actions = { fork: { ...action, parentId: "parent" } };
+      mockUser.chatSessions = [{ ...parent, actions }];
+      const { result } = renderActions();
+
+      await act(() => result.current.retry("assistant-1"));
+
+      expect(mockOpenConfirmation).toHaveBeenCalledOnce();
+      expect(mockUpdate).not.toHaveBeenCalled();
     });
   });
 

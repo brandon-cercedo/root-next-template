@@ -189,4 +189,5 @@ Ensure these programming principles are followed when writing code:
 ## Summary
 
 - ALWAYS ask for clarification if requirements are unclear, incomplete, or ambiguous. NEVER make assumptions.
+- ALWAYS ask before making changes outside the agreed plan. NEVER add them on your own.
 - ALWAYS write clean, readable and self-documenting code.

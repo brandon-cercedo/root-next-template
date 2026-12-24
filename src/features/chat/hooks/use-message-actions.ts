@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -14,7 +15,12 @@ import {
   getForkTitle,
   getMessageText,
   getRetryMessages,
+  isMessageResent,
 } from "@/features/chat/utils";
+import {
+  useConfirmationModal,
+  type ConfirmationOptions,
+} from "@/hooks/use-confirmation-modal";
 import { useFlag } from "@/hooks/use-flag";
 
 import type { ChatVariant } from "@/features/chat/hooks/use-chat-session";
@@ -45,6 +51,7 @@ export function useMessageActions({
   const { values } = useFlag();
   const { getChat } = useChatSessions();
   const { openChat } = useChatSession();
+  const { openConfirmation } = useConfirmationModal();
   const [editingId, setEditingId] = useState<string>();
   const [forkChat, setForkChat] = useState<ForkChat>();
   const [isSaving, setIsSaving] = useState(false);
@@ -126,6 +133,26 @@ export function useMessageActions({
   };
 
   /**
+   * Ask for confirmation before the first edit and the first retry in a chat.
+   * Later ones of the same type run right away.
+   */
+  const confirmResend = async (
+    type: ResendActionType,
+    options: ConfirmationOptions
+  ) => {
+    const isResent = isMessageResent(getChat(chatId)?.actions, type);
+    if (isResent) {
+      await options.confirmButton?.handler?.();
+      return;
+    }
+
+    await openConfirmation({
+      closeButton: { label: "Cancel" },
+      ...options,
+    });
+  };
+
+  /**
    * Edit a user message.
    *
    * It replaces its text, drop the messages after it and resend it.
@@ -160,18 +187,27 @@ export function useMessageActions({
       return;
     }
 
-    const trimmedMessages = messages.slice(0, index);
-    const message = { ...composeUserMessage(text), id: messageId };
-    const isDone = await resend({
-      messages: [...trimmedMessages, message],
-      type: "edit",
-      lastMessageId: messageId,
-    });
+    const handleResend = async () => {
+      const trimmedMessages = messages.slice(0, index);
+      const message = { ...composeUserMessage(text), id: messageId }; // Compose after confirming, so "Worked for" excludes time in the dialog
+      const isDone = await resend({
+        messages: [...trimmedMessages, message],
+        type: "edit",
+        lastMessageId: messageId,
+      });
 
-    // On failure the editor stays open, so the rewrite isn't lost
-    if (isDone) {
-      setEditingId(undefined);
-    }
+      // On failure the editor stays open, so the rewrite isn't lost
+      if (isDone) {
+        setEditingId(undefined);
+      }
+    };
+
+    await confirmResend("edit", {
+      title: "Resend this message?",
+      message:
+        "This will permanently delete all messages after this one. You can't undo this.",
+      confirmButton: { label: "Delete and resend", handler: handleResend },
+    });
   };
 
   /**
@@ -186,12 +222,21 @@ export function useMessageActions({
       return;
     }
 
-    const { index, userMessage } = retryMessages;
-    const trimmedMessages = messages.slice(0, index);
-    await resend({
-      messages: trimmedMessages,
-      type: "retry",
-      lastMessageId: userMessage.id,
+    const handleResend = async () => {
+      const { index, userMessage } = retryMessages;
+      const trimmedMessages = messages.slice(0, index);
+      await resend({
+        messages: trimmedMessages,
+        type: "retry",
+        lastMessageId: userMessage.id,
+      });
+    };
+
+    await confirmResend("retry", {
+      title: "Retry this reply?",
+      message:
+        "This will permanently delete this reply and all messages after it. You can't undo this.",
+      confirmButton: { label: "Delete and retry", handler: handleResend },
     });
   };
 

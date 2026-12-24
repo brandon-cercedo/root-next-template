@@ -20,6 +20,8 @@ export type ConfirmationOptions = {
 
 type ConfirmationContextType = {
   options?: ConfirmationOptions;
+  isOpen: boolean;
+  setIsOpen: (isOpen: boolean) => void;
   openConfirmation: (options: ConfirmationOptions) => Promise<void>;
   handleConfirm: () => Promise<void>;
   handleCancel: () => Promise<void>;
@@ -35,6 +37,7 @@ export function ConfirmationModalProvider({
   children: ReactNode;
 }) {
   const [options, setOptions] = useState<ConfirmationOptions>();
+  const [isOpen, setIsOpen] = useState(false);
   const { open, close } = useOverlay();
 
   const openConfirmation = async (nextOptions: ConfirmationOptions) => {
@@ -54,7 +57,14 @@ export function ConfirmationModalProvider({
 
   return (
     <ConfirmationContext.Provider
-      value={{ options, openConfirmation, handleConfirm, handleCancel }}
+      value={{
+        options,
+        isOpen,
+        setIsOpen,
+        openConfirmation,
+        handleConfirm,
+        handleCancel,
+      }}
     >
       {children}
     </ConfirmationContext.Provider>

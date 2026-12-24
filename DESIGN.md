@@ -163,16 +163,17 @@ titles, `font-bold` for page titles only. Monospace (`font-mono`) only for
 Keep overlays on this scale. Do not invent new values; reuse the closest
 layer.
 
-| Layer             | z-index        | Source                                    |
-| ----------------- | -------------- | ----------------------------------------- |
-| Navbar            | `z-50`         | `components/layout/Navbar.tsx`            |
-| Base navbar       | `z-50`         | `components/layout/navbar/BaseNavbar.tsx` |
-| Sidebar           | `z-60`         | `components/layout/sidebar/Sidebar.tsx`   |
-| Modal / offcanvas | `z-80`         | `components/ui/modal/Modal.tsx`           |
-| Tooltip           | `z-9999`       | `components/ui/Tooltip.tsx`               |
-| Toast             | `999999999`    | Sonner default (`Toasts.tsx`)             |
-| Debug mode badge  | `z-1000000000` | `components/flags/FlagsBadge.tsx`         |
-| Next dev toolbar  | `2147483647`   | Next.js (max 32-bit int)                  |
+| Layer              | z-index        | Source                                      |
+| ------------------ | -------------- | ------------------------------------------- |
+| Navbar             | `z-50`         | `components/layout/Navbar.tsx`              |
+| Base navbar        | `z-50`         | `components/layout/navbar/BaseNavbar.tsx`   |
+| Sidebar            | `z-60`         | `components/layout/sidebar/Sidebar.tsx`     |
+| Modal / offcanvas  | `z-80`         | `components/ui/modal/Modal.tsx`             |
+| Confirmation modal | `z-90`         | `components/ui/modal/ConfirmationModal.tsx` |
+| Tooltip            | `z-9999`       | `components/ui/Tooltip.tsx`                 |
+| Toast              | `999999999`    | Sonner default (`Toasts.tsx`)               |
+| Debug mode badge   | `z-1000000000` | `components/flags/FlagsBadge.tsx`           |
+| Next dev toolbar   | `2147483647`   | Next.js (max 32-bit int)                    |
 
 Dropdowns rendered inside the sidebar use `z-60` so they stay above it.
 `z-10` / `z-20` are only for local stacking inside a component.

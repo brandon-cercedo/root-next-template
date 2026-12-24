@@ -1,20 +1,29 @@
 "use client";
 
-import { useTransition } from "react";
+import { Fragment, useTransition } from "react";
 
 import { OVERLAY_IDS } from "@/components/constants";
 import Modal from "@/components/ui/modal/Modal";
 import SpinnerIcon from "@/components/ui/spinners/SpinnerIcon";
-import { useConfirmationModal } from "@/hooks/use-confirmation-modal";
+import {
+  useConfirmationModal,
+  type ConfirmationOptions,
+} from "@/hooks/use-confirmation-modal";
+import { useModal } from "@/hooks/use-modal";
+import { useOverlayEvents } from "@/hooks/use-overlay-events";
 import { mergeClsx } from "@/lib/utils/styles";
 
-export default function ConfirmationModal() {
-  const { options, handleConfirm, handleCancel } = useConfirmationModal();
+function Content({ options }: { options: ConfirmationOptions }) {
+  const { id, isMounted } = useModal();
+  const { setIsOpen, handleConfirm, handleCancel } = useConfirmationModal();
   const [isLoading, startTransition] = useTransition();
 
-  if (!options) {
-    return null;
-  }
+  useOverlayEvents({
+    id,
+    isMounted,
+    onOpen: () => setIsOpen(true),
+    onClose: () => setIsOpen(false),
+  });
 
   const closeButton = options.closeButton;
   const confirmButton = options.confirmButton;
@@ -28,13 +37,7 @@ export default function ConfirmationModal() {
   };
 
   return (
-    <Modal
-      id={OVERLAY_IDS.CONFIRMATION}
-      className="gap-4 p-4"
-      overlayOptions={{ isClosePrev: false }}
-      isVerticallyCentered={true}
-      showCloseButton={true}
-    >
+    <Fragment>
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-lg font-medium text-gray-800 dark:text-neutral-200">
           {options.title}
@@ -73,6 +76,27 @@ export default function ConfirmationModal() {
           <span>{confirmButton?.label ?? "Confirm"}</span>
         </button>
       </div>
+    </Fragment>
+  );
+}
+
+export default function ConfirmationModal() {
+  const { options } = useConfirmationModal();
+
+  if (!options) {
+    return null;
+  }
+
+  return (
+    <Modal
+      id={OVERLAY_IDS.CONFIRMATION}
+      className="gap-4 p-4"
+      rootClassName="z-90"
+      overlayOptions={{ isClosePrev: false }}
+      isVerticallyCentered={true}
+      showCloseButton={true}
+    >
+      <Content options={options} />
     </Modal>
   );
 }
