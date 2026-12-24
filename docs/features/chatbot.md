@@ -317,6 +317,12 @@ Actions are shown under each message on hover:
 - **Aborted message:** `ChatIconMessage` shows "You stopped this reply" under
   the thread when `getChatIconStatus` returns `aborted`, the same rule as the
   yellow chat icon. It shows once `router.refresh` brings the saved status.
+- **Confirmation:**
+  - The first edit and the first retry in a chat each ask for confirmation
+    (`useConfirmationModal`).
+  - `isMessageResent` skips it once `ChatSession.actions` has that same type
+    (`edit` or `retry`). A fork only has `actions.fork`, so it asks again.
+  - Dismissing the dialog returns to the editor with the rewritten text.
 - **Edit:**
   - Opens the inline `MessageEditor` in place of the user bubble.
   - Enter or the send button saves; Esc or a click outside cancels.

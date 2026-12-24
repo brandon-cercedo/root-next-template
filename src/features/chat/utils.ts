@@ -10,7 +10,7 @@ import type {
   ChatVariant,
 } from "@/features/chat/hooks/use-chat-session";
 import type { ChatSession } from "@/prisma/types/generated/browser";
-import type { ChatUIMessage } from "@/types/chat";
+import type { ChatUIMessage, ResendActionType } from "@/types/chat";
 
 export function composeUserMessage(text: string) {
   const timestamp = new Date().toISOString();
@@ -54,6 +54,16 @@ export function getChatTitle(text: string) {
     omission: "",
     separator: " ",
   });
+}
+
+/**
+ * Check if a message was already edited or retried in this chat.
+ */
+export function isMessageResent(
+  actions: PrismaJson.ChatSessionActions | null | undefined,
+  type: ResendActionType
+) {
+  return Boolean(actions?.[type]);
 }
 
 const FORK_SUFFIX = " (fork)";

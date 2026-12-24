@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import KbdList from "@/components/keyboard/Kbd";
 import TextareaAutoHeight from "@/components/ui/forms/TextareaAutoHeight";
+import { useConfirmationModal } from "@/hooks/use-confirmation-modal";
 import { mergeClsx } from "@/lib/utils/styles";
 
 import ChatSendButton from "./buttons/ChatSendButton";
@@ -49,12 +50,18 @@ export default function MessageEditor({
   onSend,
   onCancel,
 }: MessageEditorProps) {
+  const { isOpen: isConfirming } = useConfirmationModal();
   const [input, setInput] = useState(text);
   const formRef = useRef<HTMLFormElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const shouldSend = shouldSendText({ text: input, disabled });
 
   // Attach pointer listener to ensure switching tabs must not cancel the edit.
   useEffect(() => {
+    if (isConfirming) {
+      return;
+    }
+
     const handlePointerDown = (event: PointerEvent) => {
       const isInside = formRef.current?.contains(event.target as Node);
       if (isInside) {
@@ -67,13 +74,17 @@ export default function MessageEditor({
     return () => {
       document.removeEventListener("pointerdown", handlePointerDown);
     };
-  }, [onCancel]);
+  }, [isConfirming, onCancel]);
 
   const send = (value: string) => {
     const shouldSend = shouldSendText({ text: value, disabled });
     if (!shouldSend) {
       return;
     }
+
+    // Focus the input so Preline returns focus here when the dialog closes
+    textareaRef.current?.focus();
+
     onSend(value);
   };
 
@@ -102,6 +113,7 @@ export default function MessageEditor({
       )}
     >
       <TextareaAutoHeight
+        ref={textareaRef}
         autoFocus={true}
         value={input}
         rows={1}
